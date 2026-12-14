@@ -1,0 +1,18 @@
+cps1-ecp5-45f - port of the Capcom CPS1 FPGA core to the Lattice ECP5 LFE5U-45F (Icepi Zero 45F)
+
+This project is a derivative work and is licensed GPL-3.0-or-later (see LICENSE).
+No upstream source is stored in this repository; it is fetched into ref/ (git-ignored)
+at the commits listed in docs/PLAN.md. Where files derived from upstream are added
+later, their SPDX/copyright headers are kept.
+
+Credits
+- Jose Tejada Gomez (jotego): jtcores / jtcps1 / jtframe, jt51 (YM2151), jt6295 (OKI MSM6295),
+  jteeprom. GPL-3.0-or-later. https://github.com/jotego/jtcores
+- Andrea Bogazzi: contributor to jtcps1 (SPDX header in jtcps1_game.v).
+- Jorge Cwik (ijor): fx68k, cycle-accurate MC68000. GPL-3.0. https://github.com/ijor/fx68k
+- Daniel Wallner and contributors: T80 Z80 core as used in jtframe (T80s.v).
+- retrodojo-co (TANGFPGA, Tang Nano 20K CPS1 port, GPL-3.0-or-later): used as a reference and
+  for comparison only, ideas only; no code taken.
+- hdl-util/hdmi by Sameer Puri (upstream licence MIT/Apache-2.0, to be confirmed): HDMI/TMDS
+  encoder, as already used in the sibling Neo Geo ECP5 project.
+- MiSTle / FPGA-Companion (RP2350 companion protocol) authors, as in the sibling cores.
