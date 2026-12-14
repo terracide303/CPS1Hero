@@ -11,7 +11,7 @@ build/
 out/
 *.log
 __pycache__/
-est/
+/est/
 *.mem
 *.hex
 dl/
