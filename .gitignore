@@ -1,0 +1,17 @@
+ref/
+*.bit
+*.bin
+*.rom
+*.zip
+*.cps1
+*.svf
+*.config
+*.json
+build/
+out/
+*.log
+__pycache__/
+est/
+*.mem
+*.hex
+dl/
