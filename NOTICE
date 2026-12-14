@@ -16,3 +16,8 @@ Credits
 - hdl-util/hdmi by Sameer Puri (upstream licence MIT/Apache-2.0, to be confirmed): HDMI/TMDS
   encoder, as already used in the sibling Neo Geo ECP5 project.
 - MiSTle / FPGA-Companion (RP2350 companion protocol) authors, as in the sibling cores.
+
+Files copied unchanged from the sibling project terracide303 neogeo-ecp5-45f (src/ecp5/): companion/ (mcu_spi, sd_card, sd_rw,
+sdcmd_ctrl, osd_u8g2, rom_loader_sd, sysctrl_neo, hid_neo: from MiSTle / FPGA-Companion / NanoMig, GPL-3.0), hdmi/ and
+neo_video.sv (hdl-util/hdmi by Sameer Puri, licence MIT/Apache-2.0; NanoMig tmds/serializer). They are adapted in later commits;
+each adaptation is a new file next to the original.

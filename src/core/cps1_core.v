@@ -78,8 +78,8 @@ wire [15:0] raw_data;
 wire [ 1:0] prog_mask;
 
 reg  [3:0] rst_cpu_sr, rst_sr;
-always @(posedge clk_cpu) rst_cpu_sr <= {rst_cpu_sr[2:0], rst | hold_rst};
-always @(posedge clk)     rst_sr     <= {rst_sr[2:0],     rst | hold_rst};
+always @(posedge clk_cpu) rst_cpu_sr <= {rst_cpu_sr[2:0], rst | hold_rst | init};
+always @(posedge clk)     rst_sr     <= {rst_sr[2:0],     rst | hold_rst | init};
 wire rst_h = rst_sr[3], rst48_h = rst_cpu_sr[3];
 
 jtcps1_game u_game(
