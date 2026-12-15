@@ -41,7 +41,7 @@ static void save_frame(int w, int h) {
     fclose(f);
 }
 
-static const std::vector<uint8_t>* g_rom=nullptr; static uint64_t rom_chk=0, rom_bad=0; static unsigned pv_main[4]={0,0,0,0}, pv_snd[4]={0,0,0,0}, pv_obj=0; static unsigned ring[64]; static int ringp=0; static unsigned last_seen=0; static unsigned last_seen2=0; static int vec_log=0; static int pr_ok=0, ram_log=0; static unsigned pr_addr=0; static std::map<unsigned,unsigned> hist; static int hist_on=0;
+static const std::vector<uint8_t>* g_rom=nullptr; static uint64_t rom_chk=0, rom_bad=0; static unsigned pv_main[4]={0,0,0,0}, pv_snd[4]={0,0,0,0}, pv_obj=0; static uint64_t zfm=0,zoki=0,zm1=0,zlat=0,zromstall=0; static unsigned zlast0=0,zlast1=0,zpc=0; static unsigned ring[64]; static int ringp=0; static unsigned last_seen=0; static unsigned last_seen2=0; static int vec_log=0; static int pr_ok=0, ram_log=0; static unsigned pr_addr=0; static std::map<unsigned,unsigned> hist; static int hist_on=0;
 static uint64_t c_act=0,c_rd=0,c_wr=0,c_ref=0;
 static void sdram_tick() {
     SDRAMPins p;
@@ -79,6 +79,7 @@ static void step_cycle(int half) {
               top->coin = (ca>=0 && frames>=ca && frames<ca+8) ? 0xe : 0xf; top->cab_1p = (sa>=0 && frames>=sa && frames<sa+8) ? 0xe : 0xf; }
             if(frames==40) hist_on=1;
             if(frames==41){ hist_on=0; fprintf(stderr,"ADDR HISTOGRAM frame 40: %zu distinct\n", hist.size()); for(auto&kv:hist) fprintf(stderr,"  %06x %u\n", kv.first, kv.second); }
+            if( frames%50==0 ) fprintf(stderr,"Z80: pc %04x m1 %llu YMwr %llu OKIwr %llu latch changes %llu (lat0 %02x lat1 %02x) rom-wait cycles %llu | A=%04x rom_cs %d rom_ok %d snd_cs %d snd_ok %d snd_addr %05x\n", zpc,(unsigned long long)zm1,(unsigned long long)zfm,(unsigned long long)zoki,(unsigned long long)zlat,zlast0,zlast1,(unsigned long long)zromstall, (unsigned)top->dbgz_a, (int)top->dbgz_rom_cs,(int)top->dbgz_rom_ok,(int)top->dbg_snd_cs,(int)top->dbg_snd_ok,(unsigned)top->dbg_snd_addr);
             if( frames%5==0 ) fprintf(stderr, "frame %d: main reqs %llu ok %llu last addr %06x max %06x ram %llu scr %llu snd %llu hold=%d init=%d busy=%d sdram act %llu rd %llu wr %llu ref %llu\n", frames, (unsigned long long)n_main,(unsigned long long)n_mok, last_main<<1, maxmain<<1, (unsigned long long)n_ram,(unsigned long long)n_scr,(unsigned long long)n_snd, (int)top->dbg_hold_rst, (int)top->init, (int)top->dwnld_busy, (unsigned long long)c_act,(unsigned long long)c_rd,(unsigned long long)c_wr,(unsigned long long)c_ref);
         }
         lvbl_d = top->LVBL;
@@ -86,6 +87,7 @@ static void step_cycle(int half) {
     { int m=top->dbg_main_cs, r=top->dbg_ram_cs, sc=top->dbg_scr_cs, sn=top->dbg_snd_cs, k=top->dbg_main_ok;
       if(hist_on && m && (!pm || (unsigned)top->dbg_main_addr!=last_seen)) hist[top->dbg_main_addr<<1]++; if(m) last_seen=top->dbg_main_addr;
       { unsigned ma=top->dbg_main_addr; if(m&&k&&ma<4) pv_main[ma]=top->dbg_main_data; if(top->dbg_snd_ok && top->dbg_snd_addr<4) pv_snd[top->dbg_snd_addr]=top->dbg_snd_data; if(top->dbg_obj_ok) pv_obj=top->dbg_obj_data; }
+      { if(top->dbgz_fm_wr) zfm++; if(top->dbgz_oki_wr) zoki++; if(!top->dbgz_m1n) { zm1++; zpc=top->dbgz_a; } if(top->dbgz_lat0!=zlast0){zlast0=top->dbgz_lat0; zlat++;} if(top->dbgz_lat1!=zlast1){zlast1=top->dbgz_lat1; zlat++;} if(top->dbgz_rom_cs && !top->dbgz_rom_ok) zromstall++; }
       if(m && k && g_rom){ unsigned a=(unsigned)top->dbg_main_addr<<1; if(a<0x100000){ unsigned exp=((*g_rom)[64+a+1]<<8)|(*g_rom)[64+a]; rom_chk++; if(top->dbg_main_data!=exp){ rom_bad++; if(rom_bad<=12) fprintf(stderr,"ROM MISMATCH addr %06x got %04x expected %04x (frame %d)\n", a, top->dbg_main_data, exp, frames);} } }
       if(m && (unsigned)top->dbg_main_addr!=last_seen2){ last_seen2=top->dbg_main_addr; ring[ringp++&63]=top->dbg_main_addr<<1; if((top->dbg_main_addr<<1)<0x400 && frames>30 && vec_log<6){ vec_log++; fprintf(stderr,"VECTOR-AREA read addr %06x at frame %d; last addresses:", top->dbg_main_addr<<1, frames); for(int k=40;k>0;k--) fprintf(stderr," %x", ring[(ringp-k)&63]); fprintf(stderr,"\n"); } }
       if(m&&!pm){ if(n_main<40) fprintf(stderr,"main req %llu addr %06x at cyc %llu\n",(unsigned long long)n_main,(unsigned)top->dbg_main_addr<<1,(unsigned long long)cyc); n_main++; last_main=top->dbg_main_addr; if(last_main>maxmain)maxmain=last_main;} if(r&&!pr)n_ram++; if(sc&&!ps)n_scr++; if(sn&&!pn)n_snd++; if(k&&!pk)n_mok++; pm=m;pr=r;ps=sc;pn=sn;pk=k; }

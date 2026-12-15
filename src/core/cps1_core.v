@@ -46,6 +46,9 @@ module cps1_core #(parameter CLKCPU_KHZ=`CPS1_CLKCPU_KHZ)(
     output        dbg_main_cs, dbg_main_ok, dbg_ram_cs, dbg_scr_cs, dbg_snd_cs, dbg_pcm_cs, dbg_obj_ok, dbg_pcm_ok, dbg_ba_rdy, dbg_hold_rst,
     output [21:1] dbg_main_addr,
     output [ 7:0] dbg_snd_data, output [18:0] dbg_snd_addr, output dbg_snd_ok, output [31:0] dbg_obj_data,
+`ifdef VERILATOR
+    output [15:0] dbgz_a, output dbgz_m1n, dbgz_fm_wr, dbgz_oki_wr, dbgz_rom_cs, dbgz_rom_ok, output [7:0] dbgz_lat0, dbgz_lat1,
+`endif
     output [20:1] dbg_ram_addr, output dbg_ram_we, output dbg_ram_ok, output [15:0] dbg_ram_din, dbg_ram_data, output [1:0] dbg_ram_dsn, output [15:0] dbg_main_data,
     // SDRAM pins
 `ifdef SDRAM_SPLIT
@@ -215,6 +218,10 @@ wire [ 1:0] ba0_dsn, ba1_dsn, ba2_dsn, ba3_dsn;
 wire [ 3:0] ba_rd, ba_wr, ba_ack, ba_dst, ba_dok, ba_rdy;
 wire [15:0] data_read;
 
+`ifdef VERILATOR
+assign dbgz_a=u_game.u_sound.A, dbgz_m1n=u_game.u_sound.m1_n, dbgz_fm_wr=u_game.u_sound.fm_cs & ~u_game.u_sound.WRn, dbgz_oki_wr=~u_game.u_sound.oki_wrn,
+       dbgz_rom_cs=u_game.u_sound.rom_cs, dbgz_rom_ok=u_game.u_sound.rom_ok, dbgz_lat0=u_game.snd_latch0, dbgz_lat1=u_game.snd_latch1;
+`endif
 assign dbg_snd_data=snd_data, dbg_snd_addr=snd_addr, dbg_snd_ok=snd_ok, dbg_obj_data=obj_data;
 assign dbg_ram_addr=ram_addr, dbg_ram_we=ram_we, dbg_ram_ok=ram_ok, dbg_ram_din=ram_din, dbg_ram_data=ram_data, dbg_ram_dsn=ram_dsn, dbg_main_data=main_data;
 assign dbg_main_cs=main_cs, dbg_main_ok=main_ok, dbg_ram_cs=ram_cs, dbg_scr_cs=scr_cs, dbg_snd_cs=snd_cs, dbg_pcm_cs=pcm_cs, dbg_obj_ok=obj_ok, dbg_pcm_ok=pcm_ok, dbg_ba_rdy=|ba_rdy, dbg_hold_rst=hold_rst, dbg_main_addr=main_addr;
