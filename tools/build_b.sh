@@ -21,3 +21,4 @@ FILES="$R/src/core/cps1_core.v $R/src/core/jtcps1_header.v $R/src/core/cps1_tagr
 DEFS=$(echo $DEFS); FILES=$(echo $FILES)
 yosys -l synth.log -p "plugin -i slang; read_slang --top cps1_ecp5_top $DEFS -I $R/src/core -I $H -I $JF/inc -I $REF/jt51/hdl -I $REF/jt6295/hdl --allow-use-before-declare $FILES; hierarchy -top cps1_ecp5_top; attrmap -remove ramstyle -remove ram_block; synth_ecp5 $SYNTH_OPTS -top cps1_ecp5_top -json cps1_b.json; tee -o stat.txt stat" > synth.out 2>&1 || { grep -E "error" -A3 synth.out | cut -c1-200 | head -40; exit 1; }
 grep -E "TRELLIS_FF|LUT4|CCU2C|DP16KD|PFUMX|L6MUX21|MULT18X18D|TRELLIS_DPR16X4|EHXPLLL|ODDRX1F|TRELLIS_IO" stat.txt | tail -12
+python3 -I $R/tools/fix_json_strings.py cps1_b.json cps1_b.fixed.json && mv cps1_b.fixed.json cps1_b.json
