@@ -15,3 +15,5 @@ endmodule
 endmodule
 (* blackbox *) module JTAGG #(parameter ER1="ENABLED", ER2="ENABLED")(output JTCK, JTDI, JSHIFT, JUPDATE, JRSTN, JCE1, JCE2, JRTI1, JRTI2, input JTDO1, JTDO2);
 endmodule
+(* blackbox *) module TRELLIS_IO #(parameter DIR="BIDIR")(inout B, input I, T, output O);
+endmodule

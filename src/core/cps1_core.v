@@ -48,7 +48,11 @@ module cps1_core #(parameter CLKCPU_KHZ=`CPS1_CLKCPU_KHZ)(
     output [ 7:0] dbg_snd_data, output [18:0] dbg_snd_addr, output dbg_snd_ok, output [31:0] dbg_obj_data,
     output [20:1] dbg_ram_addr, output dbg_ram_we, output dbg_ram_ok, output [15:0] dbg_ram_din, dbg_ram_data, output [1:0] dbg_ram_dsn, output [15:0] dbg_main_data,
     // SDRAM pins
-`ifdef VERILATOR
+`ifdef SDRAM_SPLIT
+    input  [15:0] sdram_dq,          // pad read-back (TRELLIS_IO in the top)
+    output [15:0] sdram_din,         // data to drive
+    output        sdram_dq_oe,       // drive enable
+`elsif VERILATOR
     input  [15:0] sdram_dq,          // simulation: the C++ SDRAM model drives it, sdram_din carries the written data
     output [15:0] sdram_din,
 `else
@@ -343,7 +347,11 @@ jtframe_sdram64 #(
     .prog_ack   ( prog_ack ),
     .rfsh       ( rfsh ),
     .dout       ( data_read ),
-`ifdef VERILATOR
+`ifdef SDRAM_SPLIT
+    .sdram_dq   ( sdram_dq ),
+    .sdram_din  ( sdram_din ),
+    .sdram_dq_oe( sdram_dq_oe ),
+`elsif VERILATOR
     .sdram_dq   ( dq_w ),
     .sdram_din  ( sdram_din ),
 `else

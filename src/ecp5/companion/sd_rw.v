@@ -23,7 +23,14 @@ module sd_rw # (
     input wire	       clk,
     // SDcard signals (connect to SDcard), this design do not use sddat1~sddat3.
     output wire	       sdclk,
-`ifdef VERILATOR
+`ifdef SDIO_SPLIT
+    output	       sdcmd,
+    output	       sdcmd_oe,
+    input	       sdcmd_in,
+    output [3:0]       sddat,
+    output	       sddat_oe,
+    input [3:0]	       sddat_in,
+`elsif VERILATOR
     output	       sdcmd,
     input	       sdcmd_in,
     output [3:0]       sddat,
@@ -56,7 +63,11 @@ reg sddatoe;
 reg [3:0] sddatout;  
    
 // sdcmd tri-state driver
-`ifdef VERILATOR
+`ifdef SDIO_SPLIT
+assign sddat = sddatout;
+assign sddat_oe = sddatoe;
+wire [3:0] sddatin = sddatoe ? 4'b1111 : sddat_in;
+`elsif VERILATOR
 assign sddat = sddatoe ? sddatout : 4'b1111;
 wire [3:0] sddatin = sddatoe ? 4'b1111 : sddat_in;
 `else
@@ -157,7 +168,10 @@ sdcmd_ctrl #(
     .clk         ( clk          ),
     .sdclk       ( sdclk        ),
     .sdcmd       ( sdcmd        ),
-`ifdef VERILATOR
+`ifdef SDIO_SPLIT
+    .sdcmd_oe    ( sdcmd_oe     ),
+    .sdcmd_in    ( sdcmd_in     ),
+`elsif VERILATOR
     .sdcmd_in    ( sdcmd_in     ),
 `endif   
     .ena_n       ( ena_n        ),

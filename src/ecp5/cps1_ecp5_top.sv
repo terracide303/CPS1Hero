@@ -104,7 +104,7 @@ wire [63:0] sd_img_size; wire [7:0] sd_img_mounted;
 wire        rom_selection_strobe, rom_data_available, rom_accepted; wire [2:0] rom_selected; wire [7:0] rom_data; wire rom_data_strobe;
 wire [3:0] dbg_cs; wire [1:0] dbg_ct; wire [15:0] dbg_seen; wire [7:0] dbg_sub;
 sd_card #(.CLK_DIV(3'd1), .IMAGE_FIFO_BITS(6)) sd_card (
-	.rstn(pll_locked), .clk(clk_lo), .sdclk(sd_clk), .sdcmd(sd_cmd), .sddat(sd_dat),
+	.rstn(pll_locked), .clk(clk_lo), .sdclk(sd_clk), .sdcmd(sdcmd_o), .sdcmd_oe(sdcmd_oe), .sdcmd_in(sdcmd_i), .sddat(sddat_o), .sddat_oe(sddat_oe), .sddat_in(sddat_i),
 	.data_strobe(mcu_sdc_strobe), .data_start(mcu_start), .data_in(mcu_data_out), .data_out(sdc_data_out),
 	.irq(sdc_int), .iack(int_ack[3]),
 	.image_size(sd_img_size), .dbg_card_stat(dbg_cs), .dbg_card_type(dbg_ct), .dbg_cmd_seen(dbg_seen), .dbg_sub(dbg_sub), .image_mounted(sd_img_mounted),
@@ -168,6 +168,17 @@ wire [7:0] ioctl_din;
 wire sd_ldqm, sd_udqm;
 wire [7:0] d_snd_data; wire [18:0] d_snd_addr; wire d_snd_ok; wire [31:0] d_obj_data; wire [15:0] d_main_data; wire [20:1] d_ram_addr_u; wire d_ram_we_u, d_ram_ok_u; wire [15:0] d_ram_din_u, d_ram_data_u; wire [1:0] d_ram_dsn_u;
 wire d_main_cs, d_main_ok, d_ram_cs, d_scr_cs, d_snd_cs, d_pcm_cs, d_obj_ok, d_pcm_ok, d_ba_rdy, d_hold; wire [21:1] d_main_addr;
+// Explicit bidirectional pads (SDRAM data bus, SD CMD and DAT): the yosys-slang in the build toolchain drops the tri-state of an `inout` + 'z'.
+wire [15:0] sdram_dq_in, sdram_din; wire sdram_dq_oe;
+wire sdcmd_o, sdcmd_oe, sdcmd_i; wire [3:0] sddat_o, sddat_i; wire sddat_oe;
+genvar gi;
+generate for (gi = 0; gi < 16; gi = gi + 1) begin : g_dqio
+	TRELLIS_IO #(.DIR("BIDIR")) io_dq (.B(IO_sdram_dq[gi]), .I(sdram_din[gi]), .T(~sdram_dq_oe), .O(sdram_dq_in[gi]));
+end endgenerate
+TRELLIS_IO #(.DIR("BIDIR")) io_sdcmd (.B(sd_cmd), .I(sdcmd_o), .T(~sdcmd_oe), .O(sdcmd_i));
+generate for (gi = 0; gi < 4; gi = gi + 1) begin : g_datio
+	TRELLIS_IO #(.DIR("BIDIR")) io_sddat (.B(sd_dat[gi]), .I(sddat_o[gi]), .T(~sddat_oe), .O(sddat_i[gi]));
+end endgenerate
 cps1_core core(
 	.rst(rst_mem), .game_rst(game_rst), .clk(clk_hi), .clk_cpu(clk_lo), .clk_dq(clk_dq), .pxl_cen(pxl_cen), .pxl2_cen(pxl2_cen),
 	.red(R), .green(G), .blue(B), .LHBL(LHBL), .LVBL(LVBL), .HS(HS), .VS(VS),
@@ -180,7 +191,7 @@ cps1_core core(
 	.dbg_main_cs(d_main_cs), .dbg_main_ok(d_main_ok), .dbg_ram_cs(d_ram_cs), .dbg_scr_cs(d_scr_cs), .dbg_snd_cs(d_snd_cs),
 	.dbg_pcm_cs(d_pcm_cs), .dbg_obj_ok(d_obj_ok), .dbg_pcm_ok(d_pcm_ok), .dbg_ba_rdy(d_ba_rdy), .dbg_hold_rst(d_hold), .dbg_main_addr(d_main_addr), .dbg_snd_data(d_snd_data), .dbg_snd_addr(d_snd_addr), .dbg_snd_ok(d_snd_ok), .dbg_obj_data(d_obj_data),
 	.dbg_ram_addr(d_ram_addr_u), .dbg_ram_we(d_ram_we_u), .dbg_ram_ok(d_ram_ok_u), .dbg_ram_din(d_ram_din_u), .dbg_ram_data(d_ram_data_u), .dbg_ram_dsn(d_ram_dsn_u), .dbg_main_data(d_main_data),
-	.sdram_dq(IO_sdram_dq), .sdram_a(O_sdram_addr), .sdram_dqml(sd_ldqm), .sdram_dqmh(sd_udqm),
+	.sdram_dq(sdram_dq_in), .sdram_din(sdram_din), .sdram_dq_oe(sdram_dq_oe), .sdram_a(O_sdram_addr), .sdram_dqml(sd_ldqm), .sdram_dqmh(sd_udqm),
 	.sdram_ba(O_sdram_ba), .sdram_nwe(O_sdram_wen_n), .sdram_ncas(O_sdram_cas_n), .sdram_nras(O_sdram_ras_n),
 	.sdram_ncs(O_sdram_cs_n), .sdram_cke(O_sdram_cke));
 assign O_sdram_dqm = {sd_udqm, sd_ldqm};
@@ -245,9 +256,9 @@ reg cmd_lo_seen = 0, cmd_hi_seen = 0; reg [3:0] dat_lo_seen = 0, dat_hi_seen = 0
 always @(posedge clk_lo) begin
 	stat_d <= dbg_cs; stat_seen[dbg_cs] <= 1'b1; if (stat_d != dbg_cs) n_statchg <= n_statchg + 1'd1;
 	sdclk_d <= sd_clk; if (sd_clk & ~sdclk_d) n_sdclk <= n_sdclk + 1'd1;
-	cmd_d <= sd_cmd; if (~sd_cmd & cmd_d) n_cmdfall <= n_cmdfall + 1'd1;
-	if (sd_cmd) cmd_hi_seen <= 1'b1; else cmd_lo_seen <= 1'b1;
-	dat_hi_seen <= dat_hi_seen | sd_dat; dat_lo_seen <= dat_lo_seen | ~sd_dat;
+	cmd_d <= sdcmd_i; if (~sdcmd_i & cmd_d) n_cmdfall <= n_cmdfall + 1'd1;
+	if (sdcmd_i) cmd_hi_seen <= 1'b1; else cmd_lo_seen <= 1'b1;
+	dat_hi_seen <= dat_hi_seen | sddat_i; dat_lo_seen <= dat_lo_seen | ~sddat_i;
 end
 reg [31:0] n_rombytes = 0, last_size = 0; reg [15:0] n_sel = 0, n_acc = 0;
 always @(posedge clk_lo) begin

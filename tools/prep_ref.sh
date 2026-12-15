@@ -30,6 +30,17 @@ pl=open(R+'/jtcores/cores/cps1/hdl/jtcps1_pal.v').read()
 assert "assign raw_br   = pal_raw[15:12]; // r" in pl
 pl=pl.replace("assign raw_br   = pal_raw[15:12]; // r\nassign raw_r    = pal_raw[11: 8]; // br\nassign raw_g    = pal_raw[ 7: 4]; // b\nassign raw_b    = pal_raw[ 3: 0]; // g","reg [15:0] pal_raw_r; always @(posedge clk) pal_raw_r <= pal_raw;   // CPS1 port: one extra register (lut_k scheduling has the slack)\nassign raw_br   = pal_raw_r[15:12]; // r\nassign raw_r    = pal_raw_r[11: 8]; // br\nassign raw_g    = pal_raw_r[ 7: 4]; // b\nassign raw_b    = pal_raw_r[ 3: 0]; // g")
 open(P+'/jtcps1_pal.v','w').write(pl)
+# jtframe_sdram64: explicit split tri-state (-D SDRAM_SPLIT): yosys-slang of oss-cad-suite turns the inout+z into a plain output
+# (the data bus is then never read back); the pad is a TRELLIS_IO instantiated in the top
+sd=open(R+'/jtcores/modules/jtframe/hdl/sdram/jtframe_sdram64.v').read()
+sd=sd.replace("    inout       [15:0]  sdram_dq,       // SDRAM Data bus 16 Bits\n    `ifdef VERILATOR // sdram_dq is used as input-only in Verilator sims\n    output reg  [15:0]  sdram_din,      // Data to be stored in SDRAM\n    `endif",
+"`ifdef SDRAM_SPLIT\n    input       [15:0]  sdram_dq,       // data read from the pad\n    output reg  [15:0]  sdram_din,      // data to write\n    output reg          sdram_dq_oe,    // drive the data bus\n`else\n    inout       [15:0]  sdram_dq,       // SDRAM Data bus 16 Bits\n    `ifdef VERILATOR // sdram_dq is used as input-only in Verilator sims\n    output reg  [15:0]  sdram_din,      // Data to be stored in SDRAM\n    `endif\n`endif")
+assert "SDRAM_SPLIT" in sd
+sd=sd.replace("`ifndef VERILATOR\nreg  [15:0] dq_pad;\nassign sdram_dq = dq_pad;\n`endif","`ifndef VERILATOR\n`ifndef SDRAM_SPLIT\nreg  [15:0] dq_pad;\nassign sdram_dq = dq_pad;\n`endif\n`endif")
+a="`ifndef VERILATOR\n    dq_pad <= wr_cycle ? (prog_en ? prog_din : din) : 16'hzzzz;\n`else\n    sdram_din <= prog_en ? prog_din : din;\n`endif"
+assert a in sd
+sd=sd.replace(a,"`ifdef SDRAM_SPLIT\n    sdram_din <= prog_en ? prog_din : din;\n    sdram_dq_oe <= wr_cycle;\n`elsif VERILATOR\n    sdram_din <= prog_en ? prog_din : din;\n`else\n    dq_pad <= wr_cycle ? (prog_en ? prog_din : din) : 16'hzzzz;\n`endif")
+open(P+'/jtframe_sdram64.v','w').write(sd)
 # lcache: tag RAM in LUT RAM (cps1_tagram) so that TAG_RAM=1 can be used without the BRAM clk-to-q
 l=open(R+'/jtcores/modules/jtframe/hdl/sdram/jtframe_romrq_lcache.v').read()
 assert "jtframe_dual_ram #(\n            .DW( SDRAMW-CACHE_AW+1 )" in l

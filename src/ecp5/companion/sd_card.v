@@ -43,7 +43,14 @@ module sd_card # (
     input			  rstn,
     input			  clk,
     output			  sdclk,
-`ifdef VERILATOR
+`ifdef SDIO_SPLIT
+	output			  sdcmd,
+	output			  sdcmd_oe,
+    input			  sdcmd_in,
+    output [3:0]	  sddat,
+	output			  sddat_oe,
+    input [3:0]		  sddat_in,
+`elsif VERILATOR
 	output			  sdcmd,
     input			  sdcmd_in,
     output [3:0]	  sddat,
@@ -787,7 +794,12 @@ sd_rw #(.CLK_DIV(CLK_DIV), .SIMULATE(SIMULATE)) sd_rw (
    .sdclk(sdclk),
    .sdcmd(sdcmd),
    .sddat(sddat),
-`ifdef VERILATOR
+`ifdef SDIO_SPLIT
+   .sdcmd_oe(sdcmd_oe),
+   .sddat_oe(sddat_oe),
+   .sdcmd_in(sdcmd_in),
+   .sddat_in(sddat_in),
+`elsif VERILATOR
    .sdcmd_in(sdcmd_in),
    .sddat_in(sddat_in),
 `endif   

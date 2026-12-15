@@ -13,7 +13,11 @@ module sdcmd_ctrl #(
     input wire	       clk,
     // SDcard signals (sdclk and sdcmd)
     output reg	       sdclk,
-`ifdef VERILATOR
+`ifdef SDIO_SPLIT
+    output	       sdcmd,       // value to drive when sdcmd_oe
+    output	       sdcmd_oe,
+    input	       sdcmd_in,
+`elsif VERILATOR
     output	       sdcmd,
     input	       sdcmd_in,
 `else
@@ -48,7 +52,11 @@ reg sdcmdoe;
 reg sdcmdout;
 
 // sdcmd tri-state driver
-`ifdef VERILATOR
+`ifdef SDIO_SPLIT
+assign sdcmd = sdcmdout;
+assign sdcmd_oe = sdcmdoe;
+wire sdcmdin = sdcmdoe ? 1'b1 : sdcmd_in;
+`elsif VERILATOR
 assign sdcmd = sdcmdoe ? sdcmdout : 1'b1;
 wire sdcmdin = sdcmdoe ? 1'b1 : sdcmd_in;
 `else
