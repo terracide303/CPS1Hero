@@ -828,24 +828,16 @@ module sector_dpram #(parameter DATAWIDTH=8, ADDRWIDTH=8)
  output reg [DATAWIDTH-1:0] q_b
 );
 
-reg [DATAWIDTH-1:0] ram[0:(1<<ADDRWIDTH)-1];
+(* no_rw_check *) reg [DATAWIDTH-1:0] ram[0:(1<<ADDRWIDTH)-1];
 
+// CPS1 port: read-first (no write-through) so that yosys maps this to one ECP5 DP16KD block instead of ~18k LUTs
+// (the original write-through behaviour is not inferable as block RAM).
+// (both ports in one always block so that yosys-slang infers a true dual-port memory)
 always @(posedge clock) begin
-	if(wren_a) begin
-		ram[address_a] <= data_a;
-		q_a <= data_a;
-	end else begin
-		q_a <= ram[address_a];
-	end
-end
-
-always @(posedge clock) begin
-	if(wren_b) begin
-		ram[address_b] <= data_b;
-		q_b <= data_b;
-	end else begin
-		q_b <= ram[address_b];
-	end
+	if(wren_a) ram[address_a] <= data_a;
+	if(wren_b) ram[address_b] <= data_b;
+	q_a <= ram[address_a];
+	q_b <= ram[address_b];
 end
 
 endmodule

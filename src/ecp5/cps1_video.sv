@@ -1,0 +1,107 @@
+// CPS1 video -> HDMI (video + audio), derived from the Neo Geo repo's neo_video.sv. Line doubler: 384x224 active,
+// 512x262 core frame (8 MHz pixel clock, 15.625 kHz) -> 864x524 @ 27 MHz (31.25 kHz), active 768x448 (pixels and lines doubled).
+// 27 MHz / 864 = exactly twice the core line rate when both come from the 50 MHz crystal, so there is no drift.
+module cps1_video (
+	input         clk_core, ce_pix, test,
+	input  [15:0] ch_left, ch_right,
+	input   [7:0] R, G, B,
+	input         HBlank, VBlank,
+	input         clk_pix, clk_x5, rst_n,
+	input         clk48, rst48, osd_strobe, osd_start,
+	input   [7:0] osd_data,
+	output  [3:0] gpdi_dp
+);
+// ---------------- write side (clk_core) ----------------
+reg [17:0] lbuf [0:1023];   // two banks of 512 pixels (6 bits per colour)
+reg        wbank = 0;
+reg  [8:0] wx = 0;
+reg        hb_d = 1, vb_d = 1;
+reg        vstart_tgl = 0;
+always @(posedge clk_core) begin
+	if (ce_pix) begin
+		hb_d <= HBlank; vb_d <= VBlank;
+		if (!HBlank && !VBlank) begin
+			lbuf[{wbank, wx}] <= {R[7:2], G[7:2], B[7:2]};
+			wx <= wx + 1'd1;
+		end
+		if (HBlank && !hb_d) begin   // end of an active line
+			wx <= 0;
+			wbank <= ~wbank;
+		end
+		if (HBlank) wx <= 0;
+		if (!VBlank && vb_d) begin  // frame start (bank restarts at 0)
+			vstart_tgl <= ~vstart_tgl;
+			wbank <= 0;
+			wx <= 0;
+		end
+	end
+end
+
+// ---------------- read side (clk_pix) ----------------
+reg [2:0] vs_sync = 0;
+always @(posedge clk_pix) vs_sync <= {vs_sync[1:0], vstart_tgl};
+wire vstart = vs_sync[2] ^ vs_sync[1];
+
+// hdmi_neo counters: cx/cy = pixel being generated now. vstart restarts them so that
+// source frame start == cy 526 (2 lines before active, line-buffer delay)
+wire [9:0] cx, cy;
+reg [1:0] test_s = 0; always @(posedge clk_pix) test_s <= {test_s[0], test};
+wire hreset = (vstart & ~test_s[1]) | ~rst_n;
+
+// next pixel position (BRAM read has 1 cycle latency)
+wire last_x = (cx == 10'd863);
+wire [9:0] nx = last_x ? 10'd0 : cx + 1'd1;
+wire [9:0] ny = last_x ? ((cy == 10'd523) ? 10'd0 : cy + 1'd1) : cy;
+reg [17:0] q;
+always @(posedge clk_pix) q <= lbuf[{ny[1], nx[9:1]}];
+wire act = cy < 10'd448 && cx < 10'd768;
+wire [2:0] bar = cx[9:0] / 10'd96;
+wire [23:0] bars = {{8{bar[2]}}, {8{bar[1]}}, {8{bar[0]}}} ^ ((cy[5]) ? 24'h0 : 24'h0);
+wire [23:0] rgb0 = test_s[1] ? (act ? bars : 24'd0) : act ? {q[17:12], q[17:16], q[11:6], q[11:10], q[5:0], q[5:4]} : 24'd0;
+
+// ---- audio: 48 kHz clock from clk_pix by phase accumulator ----
+localparam [63:0] AINC64 = (64'd48000 << 32) / 64'd27000000;
+localparam [31:0] AINC = AINC64[31:0];
+reg [31:0] aacc = 0;
+reg clk_audio = 0, aclk_tick = 0;
+reg [15:0] l_s1, l_s2, r_s1, r_s2;
+reg [15:0] aw [1:0];
+always @(posedge clk_pix) begin
+	aacc <= aacc + AINC;
+	clk_audio <= aacc[31];
+	aclk_tick <= (clk_audio != aacc[31]);
+	l_s1 <= ch_left; l_s2 <= l_s1; r_s1 <= ch_right; r_s2 <= r_s1;
+	if (aclk_tick) begin aw[0] <= l_s2; aw[1] <= r_s2; end
+end
+
+// ---- OSD overlay (NanoMig osd_u8g2): 272x144 window centred in the 640x448 active area ----
+localparam [9:0] OSD_LEFT = 10'd384 - 10'd136, OSD_TOP = 10'd152;
+wire osd_win = cx >= OSD_LEFT && cx < OSD_LEFT + 10'd272 && cy >= OSD_TOP && cy < OSD_TOP + 10'd144;
+reg osd_preq = 0, osd_freq = 0;
+always @(posedge clk_pix) begin
+	osd_preq <= osd_win;
+	osd_freq <= (cx == OSD_LEFT) && (cy == OSD_TOP);
+end
+reg [1:0] hr_s = 2'b11;
+always @(posedge clk_pix) hr_s <= {hr_s[0], hreset};
+wire [5:0] osd_r, osd_g, osd_b;
+osd_u8g2 osd (
+	.clk(clk48), .reset(rst48),
+	.data_in_strobe(osd_strobe), .data_in_start(osd_start), .data_in(osd_data),
+	.r_in(rgb0[23:18]), .g_in(rgb0[15:10]), .b_in(rgb0[7:2]),
+	.r_out(osd_r), .g_out(osd_g), .b_out(osd_b),
+	.pixel_clk(clk_pix), .pixel_reset(hr_s[1]),
+	.pixel_request(osd_preq), .frame_request(osd_freq));
+wire [23:0] rgb = {osd_r, osd_r[5:4], osd_g, osd_g[5:4], osd_b, osd_b[5:4]};
+
+wire [2:0] tmds;
+wire       tmds_clk;
+hdmi_cps1 #(.VIDEO_ID_CODE(201), .BIT_WIDTH(10), .BIT_HEIGHT(10), .START_X(0), .START_Y(522),
+	.AUDIO_RATE(48000), .AUDIO_BIT_WIDTH(16), .DVI_OUTPUT(1'b0),
+	.VENDOR_NAME({"CPS1", 8'd0}), .PRODUCT_DESCRIPTION({"ECP5 CPS1", 56'd0})) hdmi (
+	.clk_pixel_x5(clk_x5), .clk_pixel(clk_pix), .clk_audio(clk_audio),
+	.reset(hreset), .rgb(rgb), .audio_sample_word(aw),
+	.tmds(tmds), .tmds_clock(tmds_clk), .cx(cx), .cy(cy),
+	.frame_width(), .frame_height(), .screen_width(), .screen_height());
+assign gpdi_dp = {tmds_clk, tmds[2], tmds[1], tmds[0]};
+endmodule

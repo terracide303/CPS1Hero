@@ -18,6 +18,7 @@
 `endif
 module cps1_core #(parameter CLKCPU_KHZ=`CPS1_CLKCPU_KHZ)(
     input         rst,           // async-ish reset, synchronised outside
+    input         game_rst,      // extra reset for the game only (not for the SDRAM controller), e.g. while not loaded
     input         clk,           // 80 MHz
     input         clk_cpu,       // 40 MHz, same PLL, rising edges aligned with clk
     input         pxl_cen, pxl2_cen,
@@ -40,6 +41,9 @@ module cps1_core #(parameter CLKCPU_KHZ=`CPS1_CLKCPU_KHZ)(
     input         ioctl_ram,
     output        dwnld_busy,
     output        init,
+    // debug taps
+    output        dbg_main_cs, dbg_main_ok, dbg_ram_cs, dbg_scr_cs, dbg_snd_cs, dbg_pcm_cs, dbg_obj_ok, dbg_hold_rst,
+    output [21:1] dbg_main_addr,
     // SDRAM pins
     inout  [15:0] sdram_dq,
     output [12:0] sdram_a,
@@ -91,8 +95,8 @@ wire [15:0] raw_data;
 wire [ 1:0] prog_mask;
 
 reg  [3:0] rst_cpu_sr, rst_sr;
-always @(posedge clk_cpu) rst_cpu_sr <= {rst_cpu_sr[2:0], rst | hold_rst | init};
-always @(posedge clk)     rst_sr     <= {rst_sr[2:0],     rst | hold_rst | init};
+always @(posedge clk_cpu) rst_cpu_sr <= {rst_cpu_sr[2:0], rst | game_rst | hold_rst | init | dwnld_busy};
+always @(posedge clk)     rst_sr     <= {rst_sr[2:0],     rst | game_rst | hold_rst | init | dwnld_busy};
 wire rst_h = rst_sr[3], rst48_h = rst_cpu_sr[3];
 
 jtcps1_game u_game(
@@ -195,6 +199,8 @@ wire [15:0] ba0_din, ba1_din, ba2_din, ba3_din;
 wire [ 1:0] ba0_dsn, ba1_dsn, ba2_dsn, ba3_dsn;
 wire [ 3:0] ba_rd, ba_wr, ba_ack, ba_dst, ba_dok, ba_rdy;
 wire [15:0] data_read;
+
+assign dbg_main_cs=main_cs, dbg_main_ok=main_ok, dbg_ram_cs=ram_cs, dbg_scr_cs=scr_cs, dbg_snd_cs=snd_cs, dbg_pcm_cs=pcm_cs, dbg_obj_ok=obj_ok, dbg_hold_rst=hold_rst, dbg_main_addr=main_addr;
 
 jtframe_ram1_4slots #(
     .SDRAMW(SDRAMW-1), .TAG_RAM(`CPS1_TAG_RAM),

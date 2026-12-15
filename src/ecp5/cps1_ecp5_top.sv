@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// CPS1 (jtcps1 from jtcores) on Icepi-Zero class boards (LFE5U-45F, CABGA256).
+// Top structure follows neogeo_ecp5_top.sv of the sibling Neo Geo ECP5 repo (companion SPI/SD/OSD, ROM loader, HDMI).
+// Clocks: clk_hi (SDRAM/video, 72 or 80 MHz), clk_lo = clk_hi/2 (CPU/sound), 27 MHz pixel + 135 MHz TMDS.
+module cps1_ecp5_top(
+	input         clk,                 // 50 MHz
+	input         reset_n,             // button
+	input         user_n,              // button (coin 1 / OSD)
+	output  [4:0] leds,
+	// SDRAM
+	output        O_sdram_clk, O_sdram_cke, O_sdram_cs_n, O_sdram_cas_n, O_sdram_ras_n, O_sdram_wen_n,
+	inout  [15:0] IO_sdram_dq,
+	output [12:0] O_sdram_addr,
+	output  [1:0] O_sdram_ba, O_sdram_dqm,
+	// DB9 joysticks and companion SPI pins
+	input  [27:0] gpio_i,
+	output [1:0]  gpio_o,   // [0]=gpio21 spi miso/dir, [1]=gpio22 spi irqn
+	// SD card (shared with the FPGA Companion)
+	output        sd_clk,
+	inout         sd_cmd,
+	inout   [3:0] sd_dat,
+	output  [3:0] gpdi_dp
+);
+// ---------------- clocks ----------------
+wire clk_hi, clk_lo, pll_locked;
+pll_cps1 pll(.clk50(clk), .clk80(clk_hi), .clk40(clk_lo), .locked(pll_locked));
+// SDRAM clock = inverted controller clock through the I/O DDR cell (as the working 68KHero/PCEHero ports)
+ODDRX1F ddr_sdramclk(.D0(1'b0), .D1(1'b1), .Q(O_sdram_clk), .SCLK(clk_hi), .RST(1'b0));
+
+// ---------------- reset ----------------
+reg [3:0] rs_sync = 0;
+always @(posedge clk_lo or negedge pll_locked)
+	if (!pll_locked) rs_sync <= 0; else rs_sync <= {rs_sync[2:0], reset_n};
+wire sys_resetn = rs_sync[3];
+wire rst_lo = ~pll_locked;
+
+// ---------------- ROM loader ----------------
+wire        ioctl_downl, ioctl_wr, loading, loaded;
+wire  [7:0] ioctl_index, ioctl_dout;
+wire [26:0] ioctl_addr;
+
+// ---------------- companion (MiSTle FPGA-Companion RP2350 on SPI, USB, SD, OSD) ----------------
+wire spi_dir, spi_irqn;
+assign {gpio_o[1], gpio_o[0]} = {spi_irqn, spi_dir};
+wire spi_csn = gpio_i[18], spi_dat = gpio_i[25];
+`ifdef NO_FILTER
+wire spi_sclk = gpio_i[24];
+`else
+wire [15:0] spi_sclk_D = { spi_sclk_D[14:0], gpio_i[24] } /* synthesis syn_keep=1 */ /* synthesis syn_dont_touch=1 */;
+wire spi_sclk = ( spi_sclk && spi_sclk_D != 16'h0000) ||
+                (!spi_sclk && spi_sclk_D == 16'hffff) /* synthesis syn_keep=1 */ /* synthesis syn_dont_touch=1 */;
+`endif
+
+wire [7:0] mcu_data_out, sys_data_out, hid_data_out, sdc_data_out;
+wire mcu_sys_strobe, mcu_hid_strobe, mcu_osd_strobe, mcu_sdc_strobe, mcu_start;
+mcu_spi mcu (.clk(clk_lo), .reset(rst_lo),
+	.spi_io_ss(spi_csn), .spi_io_clk(spi_sclk), .spi_io_din(spi_dat), .spi_io_dout(spi_dir),
+	.mcu_sys_strobe(mcu_sys_strobe), .mcu_hid_strobe(mcu_hid_strobe), .mcu_osd_strobe(mcu_osd_strobe),
+	.mcu_sdc_strobe(mcu_sdc_strobe), .mcu_start(mcu_start), .mcu_dout(mcu_data_out),
+	.mcu_sys_din(sys_data_out), .mcu_hid_din(hid_data_out), .mcu_osd_din(8'h55), .mcu_sdc_din(sdc_data_out));
+
+wire [7:0] int_ack;
+wire hid_int, sdc_int;
+wire sys_reset_osd, sys_type_u, sys_video_u, sys_fix_u, sys_spr_u;
+wire [2:0] sys_dip_u;
+wire [9:0] hid_p1, hid_p2;
+wire hid_coin1, hid_coin2;
+// Select+Start (P1 or P2 pad) -> 100 ms virtual press of the OSD button (buttons[1]), as FPGA Companion expects
+wire ss_now = (hid_p1[9] & hid_p1[8]) | (hid_p2[9] & hid_p2[8]);
+reg ss_d = 0, ss_q = 0; reg [22:0] ss_cnt = 0;
+always @(posedge clk_lo) begin
+	ss_d <= ss_now; ss_q <= ss_d;
+	if (ss_d && !ss_q) ss_cnt <= 23'd3_600_000;
+	else if (ss_cnt != 0) ss_cnt <= ss_cnt - 1'd1;
+end
+wire osd_btn = ~user_n | (ss_cnt != 0);
+wire spi_irqn_w;
+assign spi_irqn = spi_irqn_w;
+sysctrl_cps1 sysctrl (.clk(clk_lo), .reset(rst_lo),
+	.data_in_strobe(mcu_sys_strobe), .data_in_start(mcu_start), .data_in(mcu_data_out), .data_out(sys_data_out),
+	.int_out_n(spi_irqn_w), .int_in({4'b0000, sdc_int, 1'b0, hid_int, 1'b0}), .int_ack(int_ack),
+	.buttons({osd_btn, ~reset_n}), .leds(),
+	.system_reset(sys_reset_osd), .system_type(sys_type_u), .system_video(sys_video_u), .system_dip(sys_dip_u),
+	.system_fix_en(sys_fix_u), .system_spr_en(sys_spr_u));
+
+// DB9 joysticks (active low on pins) -> {fire2,fire,up,down,left,right}
+wire [5:0] js0 = gpio_i[5:0];
+wire [5:0] db9_joy0 = { !js0[5], !js0[0], !js0[2], !js0[1], !js0[4], !js0[3] };
+hid_neo hid (.clk(clk_lo), .reset(rst_lo),
+	.data_in_strobe(mcu_hid_strobe), .data_in_start(mcu_start), .data_in(mcu_data_out), .data_out(hid_data_out),
+	.db9_port(db9_joy0), .irq(hid_int), .iack(int_ack[1]),
+	.p1(hid_p1), .p2(hid_p2), .coin1(hid_coin1), .coin2(hid_coin2));
+
+// SD card + ROM image interface
+wire [7:0]  sd_rd, sd_wr; wire [31:0] sd_sector; wire [8:0] sd_byte_index; wire sd_rd_byte_strobe, sd_busy, sd_done;
+wire [7:0]  sd_rd_data;
+wire [63:0] sd_img_size; wire [7:0] sd_img_mounted;
+wire        rom_selection_strobe, rom_data_available, rom_accepted; wire [2:0] rom_selected; wire [7:0] rom_data; wire rom_data_strobe;
+wire [3:0] dbg_cs; wire [1:0] dbg_ct; wire [15:0] dbg_seen; wire [7:0] dbg_sub;
+sd_card #(.CLK_DIV(3'd1), .IMAGE_FIFO_BITS(6)) sd_card (
+	.rstn(pll_locked), .clk(clk_lo), .sdclk(sd_clk), .sdcmd(sd_cmd), .sddat(sd_dat),
+	.data_strobe(mcu_sdc_strobe), .data_start(mcu_start), .data_in(mcu_data_out), .data_out(sdc_data_out),
+	.irq(sdc_int), .iack(int_ack[3]),
+	.image_size(sd_img_size), .dbg_card_stat(dbg_cs), .dbg_card_type(dbg_ct), .dbg_cmd_seen(dbg_seen), .dbg_sub(dbg_sub), .image_mounted(sd_img_mounted),
+	.rom_image_selection_strobe(rom_selection_strobe), .rom_image_selected(rom_selected),
+	.rom_image_accepted(rom_accepted), .rom_image_data_available(rom_data_available),
+	.rom_image_data(rom_data), .rom_image_data_strobe(rom_data_strobe),
+	.rstart(sd_rd), .wstart(sd_wr), .rsector(sd_sector), .rbusy(sd_busy), .rdone(sd_done),
+	.inbyte(8'h00), .outen(sd_rd_byte_strobe), .outaddr(sd_byte_index), .outbyte(sd_rd_data));
+assign sd_rd = 8'h00; assign sd_wr = 8'h00; assign sd_sector = 32'h0;
+
+rom_loader_sd loader(.clk48(clk_lo), .clk96(clk_hi), .resetn(sys_resetn),
+	.sel_strobe(rom_selection_strobe), .sel_index(rom_selected), .img_size(sd_img_size[31:0]),
+	.accepted(rom_accepted), .data_avail(rom_data_available), .data(rom_data), .data_strobe(rom_data_strobe),
+	.loading(loading), .loaded(loaded),
+	.ioctl_downl(ioctl_downl), .ioctl_index(ioctl_index), .ioctl_wr(ioctl_wr), .ioctl_addr(ioctl_addr),
+	.ioctl_dout(ioctl_dout));
+
+// ---------------- reset of the core ----------------
+// SDRAM controller reset: until the PLL is locked. Game reset: while loading, until loaded, or while the OSD holds reset.
+reg [1:0] osd_rst_s;
+always @(posedge clk_hi) osd_rst_s <= {osd_rst_s[0], sys_reset_osd};
+reg rst_mem = 1; reg [7:0] rcnt = 0;
+always @(posedge clk_hi or negedge pll_locked) begin
+	if (!pll_locked) begin rst_mem <= 1; rcnt <= 0; end
+	else if (rcnt != 8'hff) rcnt <= rcnt + 1'd1;
+	else rst_mem <= 0;
+end
+reg game_rst = 1; reg [15:0] gcnt = 16'hffff;
+always @(posedge clk_hi) begin
+	if (rst_mem | !sys_resetn | ioctl_downl | !loaded | osd_rst_s[1]) gcnt <= 16'hffff;
+	else if (gcnt != 0) gcnt <= gcnt - 1'd1;
+	game_rst <= (gcnt != 0);
+end
+
+// ---------------- pixel clock enables (8 MHz, 16 MHz) from clk_hi ----------------
+`ifdef CPS1_CLK72
+localparam [3:0] PXL_DIV = 4'd8, PXL_MID = 4'd4;
+`else
+localparam [3:0] PXL_DIV = 4'd9, PXL_MID = 4'd5;
+`endif
+reg [3:0] pc = 0;
+always @(posedge clk_hi) pc <= (pc==PXL_DIV) ? 4'd0 : pc + 1'd1;
+wire pxl_cen  = pc==4'd0;
+wire pxl2_cen = pc==4'd0 || pc==PXL_MID;
+
+// ---------------- player inputs ----------------
+// jtframe joystick bits: [3:0] = {up,down,left,right}, [4..9] buttons; all active low
+function [9:0] cpsjoy(input [9:0] p);
+	cpsjoy = ~{2'b00, p[7], p[6], p[5], p[4], p[0], p[1], p[2], p[3]};
+endfunction
+wire [9:0] joy1 = cpsjoy(hid_p1), joy2 = cpsjoy(hid_p2);
+wire [3:0] cab_1p = ~{2'b00, hid_p2[8], hid_p1[8]};
+wire [3:0] coin   = ~{2'b00, hid_coin2, hid_coin1 | ~user_n};
+
+// ---------------- core + SDRAM ----------------
+wire [7:0] R, G, B;
+wire LHBL, LVBL, HS, VS, init, dwnld_busy;
+wire signed [15:0] snd_l, snd_r;
+wire [7:0] ioctl_din;
+wire sd_ldqm, sd_udqm;
+wire d_main_cs, d_main_ok, d_ram_cs, d_scr_cs, d_snd_cs, d_pcm_cs, d_obj_ok, d_hold; wire [21:1] d_main_addr;
+cps1_core core(
+	.rst(rst_mem), .game_rst(game_rst), .clk(clk_hi), .clk_cpu(clk_lo), .pxl_cen(pxl_cen), .pxl2_cen(pxl2_cen),
+	.red(R), .green(G), .blue(B), .LHBL(LHBL), .LVBL(LVBL), .HS(HS), .VS(VS),
+	.snd_l(snd_l), .snd_r(snd_r),
+	.cab_1p(cab_1p), .coin(coin), .joystick1(joy1), .joystick2(joy2),
+	.service(1'b1), .dip_pause(1'b1), .dip_test(1'b1),
+	.dipsw(32'h009f_f4ff),     // Final Fight MRA defaults ff,f4,9f
+	.ioctl_rom(ioctl_downl), .ioctl_addr(ioctl_addr[25:0]), .ioctl_dout(ioctl_dout), .ioctl_wr(ioctl_wr),
+	.ioctl_din(ioctl_din), .ioctl_ram(1'b0), .dwnld_busy(dwnld_busy), .init(init),
+	.dbg_main_cs(d_main_cs), .dbg_main_ok(d_main_ok), .dbg_ram_cs(d_ram_cs), .dbg_scr_cs(d_scr_cs), .dbg_snd_cs(d_snd_cs),
+	.dbg_pcm_cs(d_pcm_cs), .dbg_obj_ok(d_obj_ok), .dbg_hold_rst(d_hold), .dbg_main_addr(d_main_addr),
+	.sdram_dq(IO_sdram_dq), .sdram_a(O_sdram_addr), .sdram_dqml(sd_ldqm), .sdram_dqmh(sd_udqm),
+	.sdram_ba(O_sdram_ba), .sdram_nwe(O_sdram_wen_n), .sdram_ncas(O_sdram_cas_n), .sdram_nras(O_sdram_ras_n),
+	.sdram_ncs(O_sdram_cs_n), .sdram_cke(O_sdram_cke));
+assign O_sdram_dqm = {sd_udqm, sd_ldqm};
+
+// ---------------- video out ----------------
+wire clk_pix, clk_x5, vid_locked;
+pll_vid27 pllv(.clkin(clk), .clkx5(clk_x5), .clkpix(clk_pix), .locked(vid_locked));
+cps1_video video(.clk_core(clk_hi), .test(!loaded), .ce_pix(pxl_cen), .ch_left(snd_l), .ch_right(snd_r), .R(R), .G(G), .B(B),
+	.HBlank(~LHBL), .VBlank(~LVBL),
+	.clk_pix(clk_pix), .clk_x5(clk_x5), .rst_n(vid_locked), .clk48(clk_lo), .rst48(rst_lo),
+	.osd_strobe(mcu_osd_strobe), .osd_start(mcu_start), .osd_data(mcu_data_out), .gpdi_dp(gpdi_dp));
+
+// ---------------- status + JTAG debug probe (ER1) ----------------
+assign leds = {HS, VS, game_rst, loaded, loading};
+reg [2:0] vs_d; reg [31:0] n_frames = 0; reg [15:0] n_main = 0, n_ram = 0, n_scr = 0, n_snd = 0, n_pcm = 0, n_mainok = 0, n_objok = 0;
+reg [20:0] last_main = 0; reg [3:0] mc_d = 0;
+always @(posedge clk_hi) begin
+	vs_d <= {vs_d[1:0], VS};
+	if (vs_d[2] & ~vs_d[1]) n_frames <= n_frames + 1'd1;
+	mc_d <= {mc_d[2:0], d_main_cs};
+	if (d_main_cs & ~mc_d[0]) begin n_main <= n_main + 1'd1; last_main <= d_main_addr; end
+	if (d_main_ok) n_mainok <= n_mainok + 1'd1;
+	if (d_ram_cs) n_ram <= n_ram + 1'd1;
+	if (d_scr_cs) n_scr <= n_scr + 1'd1;
+	if (d_snd_cs) n_snd <= n_snd + 1'd1;
+	if (d_pcm_cs) n_pcm <= n_pcm + 1'd1;
+	if (d_obj_ok) n_objok <= n_objok + 1'd1;
+end
+reg [31:0] n_rombytes = 0, last_size = 0; reg [15:0] n_sel = 0, n_acc = 0;
+always @(posedge clk_lo) begin
+	if (rom_selection_strobe) begin n_sel <= n_sel + 1'd1; last_size <= sd_img_size[31:0]; end
+	if (rom_accepted) n_acc <= n_acc + 1'd1;
+	if (rom_data_strobe) n_rombytes <= n_rombytes + 1'd1;
+end
+wire [31:0] dbg_flags = {12'h0, d_hold, init, dwnld_busy, ioctl_downl, spi_csn, spi_irqn, spi_dir, pll_locked, vid_locked, sys_resetn, loaded, loading,
+	rom_accepted, rom_data_available, game_rst, rst_mem, LVBL, LHBL, VS, HS};
+jtag_dbg #(.W(32*12)) dbg (.data({dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, 16'h0, 32'hC9510001}));
+endmodule

@@ -13,3 +13,5 @@
 endmodule
 (* blackbox *) module ODDRX1F(input SCLK, RST, D0, D1, output Q);
 endmodule
+(* blackbox *) module JTAGG #(parameter ER1=0, ER2=0)(output JTCK, JTDI, JSHIFT, JUPDATE, JRSTN, JCE1, JCE2, JRTI1, JRTI2, input JTDO1, JTDO2);
+endmodule

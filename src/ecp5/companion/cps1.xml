@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<config name="CPS1" version="0">
+  <actions>
+    <action name="init">
+      <load file="cps1.ini"/>
+      <set id="R" value="1"/>
+    </action>
+    <action name="ready">
+      <set id="R" value="0"/>
+    </action>
+    <action name="save">
+      <save file="cps1.ini"/>
+    </action>
+    <action name="reset">
+      <set id="R" value="1"/>
+      <delay ms="10"/>
+      <set id="R" value="0"/>
+    </action>
+    <action name="reset_hide">
+      <link action="reset"/>
+      <hide/>
+    </action>
+  </actions>
+  <menu label="CPS1">
+    <image label="Game (.cps1)" index="1" none_str="&lt;none&gt;" none_icn="003c7e3c7e3c7e3c" ext="cps1" default="game.cps1" action="reset_hide"/>
+    <button label="Save settings" action="save"/>
+    <button label="Reset" action="reset_hide"/>
+  </menu>
+</config>
