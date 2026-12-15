@@ -3,7 +3,17 @@
 // The slot layout follows cores/cps1/cfg/sdram.yaml (CPS1, ROMCACHE) and the generated
 // jtcps1_game_sdram.v of jtframe (hdl/inc/game_sdram.v template, jtcores 63c5164, GPL-3.0-or-later,
 // Copyright Jose Tejada Gomez). Clock plan: clk = SDRAM/video clock (80 MHz), clk_cpu = clk/2 (40 MHz).
-module cps1_core #(parameter CLKCPU_KHZ=40000)(
+`ifndef CPS1_TAG_RAM
+`define CPS1_TAG_RAM 0
+`endif
+`ifdef CPS1_CLK96
+`define CPS1_CLKCPU_KHZ 48000
+`define CPS1_RFSH_N 6143
+`else
+`define CPS1_CLKCPU_KHZ 40000
+`define CPS1_RFSH_N 5119
+`endif
+module cps1_core #(parameter CLKCPU_KHZ=`CPS1_CLKCPU_KHZ)(
     input         rst,           // async-ish reset, synchronised outside
     input         clk,           // 80 MHz
     input         clk_cpu,       // 40 MHz, same PLL, rising edges aligned with clk
@@ -184,7 +194,7 @@ wire [ 3:0] ba_rd, ba_wr, ba_ack, ba_dst, ba_dok, ba_rdy;
 wire [15:0] data_read;
 
 jtframe_ram1_4slots #(
-    .SDRAMW(SDRAMW-1), .TAG_RAM(1),
+    .SDRAMW(SDRAMW-1), .TAG_RAM(`CPS1_TAG_RAM),
     .SLOT0_AW(20), .SLOT0_DW(16),
     .SLOT1_OFFSET(RAM_OFFSET[SDRAMW-2:0]), .SLOT1_LATCH(1), .SLOT1_AW(17), .SLOT1_DW(16),
     .SLOT2_LATCH(1), .CACHE2_SIZE(2048), .CACHE2_LARGE(1), .SLOT2_AW(21), .SLOT2_DW(16),
@@ -219,7 +229,7 @@ jtframe_ram1_4slots #(
 );
 
 jtframe_rom_1slot #(
-    .SDRAMW(SDRAMW-1), .TAG_RAM(1), .SLOT0_AW(18), .SLOT0_DW(8),
+    .SDRAMW(SDRAMW-1), .TAG_RAM(`CPS1_TAG_RAM), .SLOT0_AW(18), .SLOT0_DW(8),
     .SLOT0_DOUBLE(1), .SLOT0_BURSTLEN(64)
 ) u_bank1(
     .rst         ( rst        ),
@@ -240,7 +250,7 @@ assign ba_wr[1] = 0, ba1_din = 0, ba1_dsn = 3;
 assign ba2_addr = 0, ba_rd[2] = 0, ba_wr[2] = 0, ba2_dsn = 3, ba2_din = 0;
 
 jtframe_rom_4slots #(
-    .SDRAMW(SDRAMW-1), .TAG_RAM(1),
+    .SDRAMW(SDRAMW-1), .TAG_RAM(`CPS1_TAG_RAM),
     .SLOT0_LATCH(1), .SLOT0_AW(22), .SLOT0_DW(32),
     .SLOT1_AW(22), .SLOT1_DW(32),
     .SLOT2_AW(22), .SLOT2_DW(32),
@@ -271,7 +281,7 @@ reg [12:0] rfsh_cnt=0;
 reg        rfsh=0;
 always @(posedge clk) begin
     rfsh <= 0;
-    if( rfsh_cnt >= 13'd5119 ) begin rfsh_cnt <= 0; rfsh <= 1; end
+    if( rfsh_cnt >= 13'd`CPS1_RFSH_N ) begin rfsh_cnt <= 0; rfsh <= 1; end
     else rfsh_cnt <= rfsh_cnt + 13'd1;
 end
 

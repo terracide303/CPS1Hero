@@ -26,10 +26,15 @@ always @(posedge clk80) begin
 end
 
 // pixel clock enables: 8 MHz = clk80/10, pxl2 = 16 MHz = clk80/5 (pxl_cen coincides with every other pxl2_cen)
+`ifdef CPS1_CLK96
+localparam [3:0] PXL_DIV = 4'd11, PXL_MID = 4'd6;
+`else
+localparam [3:0] PXL_DIV = 4'd9,  PXL_MID = 4'd5;
+`endif
 reg [3:0] pc = 0;
-always @(posedge clk80) pc <= (pc==4'd9) ? 4'd0 : pc + 1'd1;
+always @(posedge clk80) pc <= (pc==PXL_DIV) ? 4'd0 : pc + 1'd1;
 wire pxl_cen  = pc==4'd0;
-wire pxl2_cen = pc==4'd0 || pc==4'd5;
+wire pxl2_cen = pc==4'd0 || pc==PXL_MID;
 
 // stimulus
 reg [31:0] lfsr = 32'h1234abcd;
