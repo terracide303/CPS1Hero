@@ -63,7 +63,7 @@ static void step_cycle(int half) {
     unsigned pc = cyc % SIM_PXL;
     top->pxl_cen  = pc==0;
     top->pxl2_cen = pc==0 || pc==SIM_PXL/2;
-    top->clk = 1; top->eval(); simtime_ps += HALF_PS;
+    top->clk = 1; top->clk_dq = 1; top->eval(); simtime_ps += HALF_PS;
     wacc += 48000.0*2*HALF_PS*1e-12; if(wacc>=1.0){ wacc-=1.0; wav.push_back((int16_t)top->snd_l); wav.push_back((int16_t)top->snd_r); }
     // video capture on rising edge when cen
     if( top->pxl_cen ) {
@@ -90,7 +90,7 @@ static void step_cycle(int half) {
       if(m&&!pm){ if(n_main<40) fprintf(stderr,"main req %llu addr %06x at cyc %llu\n",(unsigned long long)n_main,(unsigned)top->dbg_main_addr<<1,(unsigned long long)cyc); n_main++; last_main=top->dbg_main_addr; if(last_main>maxmain)maxmain=last_main;} if(r&&!pr)n_ram++; if(sc&&!ps)n_scr++; if(sn&&!pn)n_snd++; if(k&&!pk)n_mok++; pm=m;pr=r;ps=sc;pn=sn;pk=k; }
     if(hist_on && top->dbg_ram_cs && (top->dbg_ram_ok||top->dbg_ram_we) && (!pr_ok||top->dbg_ram_addr!=pr_addr) && ram_log<60){ ram_log++; fprintf(stderr,"RAM %s addr %05x din %04x dsn %d data %04x ok %d\n", top->dbg_ram_we?"WR":"RD", (unsigned)top->dbg_ram_addr<<1, top->dbg_ram_din, top->dbg_ram_dsn, top->dbg_ram_data, top->dbg_ram_ok); }
     pr_ok = top->dbg_ram_cs&&(top->dbg_ram_ok||top->dbg_ram_we); pr_addr = top->dbg_ram_addr;
-    top->clk = 0; top->eval(); simtime_ps += HALF_PS;
+    top->clk = 0; top->clk_dq = 0; top->eval(); simtime_ps += HALF_PS;
     sdram_tick();           // the chip sees the falling edge of the controller clock
     top->eval();
     cyc++;

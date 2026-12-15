@@ -22,8 +22,14 @@ module cps1_ecp5_top(
 	output  [3:0] gpdi_dp
 );
 // ---------------- clocks ----------------
-wire clk_hi, clk_lo, pll_locked;
-pll_cps1 pll(.clk50(clk), .clk80(clk_hi), .clk40(clk_lo), .locked(pll_locked));
+wire clk_hi, clk_lo, clk_dqpll, pll_locked;
+pll_cps1 pll(.clk50(clk), .clk80(clk_hi), .clk40(clk_lo), .clkdq(clk_dqpll), .locked(pll_locked));
+// SDRAM read-data capture clock: clk_hi (v4) or the phase-shifted PLL output when built with -D CPS1_DQ_N=n [-D CPS1_DQ_F=f]
+`ifdef CPS1_DQ_SHIFT
+wire clk_dq = clk_dqpll;
+`else
+wire clk_dq = clk_hi;
+`endif
 // SDRAM clock = inverted controller clock through the I/O DDR cell (as the working 68KHero/PCEHero ports)
 ODDRX1F ddr_sdramclk(.D0(1'b0), .D1(1'b1), .Q(O_sdram_clk), .SCLK(clk_hi), .RST(1'b0));
 
@@ -159,9 +165,10 @@ wire LHBL, LVBL, HS, VS, init, dwnld_busy;
 wire signed [15:0] snd_l, snd_r;
 wire [7:0] ioctl_din;
 wire sd_ldqm, sd_udqm;
+wire [7:0] d_snd_data; wire [18:0] d_snd_addr; wire d_snd_ok; wire [31:0] d_obj_data; wire [15:0] d_main_data; wire [20:1] d_ram_addr_u; wire d_ram_we_u, d_ram_ok_u; wire [15:0] d_ram_din_u, d_ram_data_u; wire [1:0] d_ram_dsn_u;
 wire d_main_cs, d_main_ok, d_ram_cs, d_scr_cs, d_snd_cs, d_pcm_cs, d_obj_ok, d_pcm_ok, d_ba_rdy, d_hold; wire [21:1] d_main_addr;
 cps1_core core(
-	.rst(rst_mem), .game_rst(game_rst), .clk(clk_hi), .clk_cpu(clk_lo), .pxl_cen(pxl_cen), .pxl2_cen(pxl2_cen),
+	.rst(rst_mem), .game_rst(game_rst), .clk(clk_hi), .clk_cpu(clk_lo), .clk_dq(clk_dq), .pxl_cen(pxl_cen), .pxl2_cen(pxl2_cen),
 	.red(R), .green(G), .blue(B), .LHBL(LHBL), .LVBL(LVBL), .HS(HS), .VS(VS),
 	.snd_l(snd_l), .snd_r(snd_r),
 	.cab_1p(cab_1p), .coin(coin), .joystick1(joy1), .joystick2(joy2),
@@ -170,7 +177,8 @@ cps1_core core(
 	.ioctl_rom(ioctl_downl), .ioctl_addr(ioctl_addr[25:0]), .ioctl_dout(ioctl_dout), .ioctl_wr(ioctl_wr),
 	.ioctl_din(ioctl_din), .ioctl_ram(1'b0), .dwnld_busy(dwnld_busy), .init(init),
 	.dbg_main_cs(d_main_cs), .dbg_main_ok(d_main_ok), .dbg_ram_cs(d_ram_cs), .dbg_scr_cs(d_scr_cs), .dbg_snd_cs(d_snd_cs),
-	.dbg_pcm_cs(d_pcm_cs), .dbg_obj_ok(d_obj_ok), .dbg_pcm_ok(d_pcm_ok), .dbg_ba_rdy(d_ba_rdy), .dbg_hold_rst(d_hold), .dbg_main_addr(d_main_addr), .dbg_ram_addr(), .dbg_ram_we(), .dbg_ram_ok(), .dbg_ram_din(), .dbg_ram_data(), .dbg_ram_dsn(), .dbg_main_data(),
+	.dbg_pcm_cs(d_pcm_cs), .dbg_obj_ok(d_obj_ok), .dbg_pcm_ok(d_pcm_ok), .dbg_ba_rdy(d_ba_rdy), .dbg_hold_rst(d_hold), .dbg_main_addr(d_main_addr), .dbg_snd_data(d_snd_data), .dbg_snd_addr(d_snd_addr), .dbg_snd_ok(d_snd_ok), .dbg_obj_data(d_obj_data),
+	.dbg_ram_addr(d_ram_addr_u), .dbg_ram_we(d_ram_we_u), .dbg_ram_ok(d_ram_ok_u), .dbg_ram_din(d_ram_din_u), .dbg_ram_data(d_ram_data_u), .dbg_ram_dsn(d_ram_dsn_u), .dbg_main_data(d_main_data),
 	.sdram_dq(IO_sdram_dq), .sdram_a(O_sdram_addr), .sdram_dqml(sd_ldqm), .sdram_dqmh(sd_udqm),
 	.sdram_ba(O_sdram_ba), .sdram_nwe(O_sdram_wen_n), .sdram_ncas(O_sdram_cas_n), .sdram_nras(O_sdram_ras_n),
 	.sdram_ncs(O_sdram_cs_n), .sdram_cke(O_sdram_cke));
@@ -202,6 +210,20 @@ always @(posedge clk_hi) begin
 	if (d_pcm_ok  & ~ed[6]) n_pcm <= n_pcm + 1'd1;          // PCM slot answers (edges)
 	if (d_obj_ok  & ~ed[5]) n_objok <= n_objok + 1'd1;      // obj slot answers (edges)
 end
+// SDRAM read-back probe: last values returned by the slots for the reset-vector words / Z80 first bytes / first gfx long word.
+// Final Fight expectation: main words 0..3 = 00ff 1000 0005 e7ac, Z80 bytes 0..3 = f3 ed 56 c3, gfx long 0 = ffffffff.
+reg [15:0] mv0 = 0, mv1 = 0, mv2 = 0, mv3 = 0; reg [7:0] sb0 = 0, sb1 = 0, sb2 = 0, sb3 = 0; reg [31:0] obj_last = 0;
+always @(posedge clk_hi) begin
+	if (d_main_cs & d_main_ok) case (d_main_addr[21:1])
+		21'd0: mv0 <= d_main_data;  21'd1: mv1 <= d_main_data;  21'd2: mv2 <= d_main_data;  21'd3: mv3 <= d_main_data;
+		default: ;
+	endcase
+	if (d_snd_ok) case (d_snd_addr)
+		19'd0: sb0 <= d_snd_data;  19'd1: sb1 <= d_snd_data;  19'd2: sb2 <= d_snd_data;  19'd3: sb3 <= d_snd_data;
+		default: ;
+	endcase
+	if (d_obj_ok) obj_last <= d_obj_data;
+end
 reg [31:0] n_rombytes = 0, last_size = 0; reg [15:0] n_sel = 0, n_acc = 0;
 always @(posedge clk_lo) begin
 	if (rom_selection_strobe) begin n_sel <= n_sel + 1'd1; last_size <= sd_img_size[31:0]; end
@@ -210,5 +232,5 @@ always @(posedge clk_lo) begin
 end
 wire [31:0] dbg_flags = {12'h0, d_hold, init, dwnld_busy, ioctl_downl, spi_csn, spi_irqn, spi_dir, pll_locked, vid_locked, sys_resetn, loaded, loading,
 	rom_accepted, rom_data_available, game_rst, rst_mem, LVBL, LHBL, VS, HS};
-jtag_dbg #(.W(32*12)) dbg (.data({dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
+jtag_dbg #(.W(32*16)) dbg (.data({obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
 endmodule
