@@ -225,6 +225,20 @@ always @(posedge clk_hi) begin
 	endcase
 	if (d_obj_ok) obj_last <= d_obj_data;
 end
+// companion/SPI/SD probe (same idea as the Neo Geo repo's words): SPI transactions (CS falling edges), per-target strobe counts, last command bytes, SD command bitmask
+reg [2:0] csn_s = 3'b111; reg [7:0] c_sys = 0, c_hid = 0, c_osd = 0, c_sdc = 0, last_mcu = 0;
+reg [15:0] n_csn = 0, n_start = 0, n_sys = 0, n_hid = 0, n_osd = 0, n_sdc = 0, n_menu = 0, n_stat = 0, n_ini = 0;
+always @(posedge clk_lo) begin
+	csn_s <= {csn_s[1:0], spi_csn};
+	if (csn_s[2] & ~csn_s[1]) n_csn <= n_csn + 1'd1;
+	if (mcu_start) n_start <= n_start + 1'd1;
+	if (mcu_sys_strobe | mcu_hid_strobe | mcu_osd_strobe | mcu_sdc_strobe) last_mcu <= mcu_data_out;
+	if (mcu_sys_strobe) begin n_sys <= n_sys + 1'd1;
+		if (mcu_start) begin c_sys <= mcu_data_out; if (mcu_data_out == 8'd0) n_stat <= n_stat + 1'd1; if (mcu_data_out == 8'd8) n_menu <= n_menu + 1'd1; end end
+	if (mcu_hid_strobe) begin n_hid <= n_hid + 1'd1; if (mcu_start) c_hid <= mcu_data_out; end
+	if (mcu_osd_strobe) begin n_osd <= n_osd + 1'd1; if (mcu_start) c_osd <= mcu_data_out; end
+	if (mcu_sdc_strobe) begin n_sdc <= n_sdc + 1'd1; if (mcu_start) c_sdc <= mcu_data_out; end
+end
 reg [31:0] n_rombytes = 0, last_size = 0; reg [15:0] n_sel = 0, n_acc = 0;
 always @(posedge clk_lo) begin
 	if (rom_selection_strobe) begin n_sel <= n_sel + 1'd1; last_size <= sd_img_size[31:0]; end
@@ -233,5 +247,5 @@ always @(posedge clk_lo) begin
 end
 wire [31:0] dbg_flags = {12'h0, d_hold, init, dwnld_busy, ioctl_downl, spi_csn, spi_irqn, spi_dir, pll_locked, vid_locked, sys_resetn, loaded, loading,
 	rom_accepted, rom_data_available, game_rst, rst_mem, LVBL, LHBL, VS, HS};
-jtag_dbg #(.W(32*16)) dbg (.data({obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
+jtag_dbg #(.W(32*23)) dbg (.data({{24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
 endmodule

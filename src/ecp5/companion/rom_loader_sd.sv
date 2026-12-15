@@ -71,7 +71,7 @@ reg [2:0] tog_s; reg [1:0] act_s, ok_s;
 always @(posedge clk96) begin
 	tog_s <= {tog_s[1:0], wr_tog};
 	act_s <= {act_s[0], active};
-	ok_s  <= {ok_s[0], sys_ok & cart_ok};
+	ok_s  <= {ok_s[0], cart_ok};   // CPS1 port: there is no system ROM image (index 0), the game image alone means loaded (was sys_ok & cart_ok)
 	ioctl_downl <= act_s[1];
 	ioctl_wr <= (tog_s[2] != tog_s[1]);
 	if (tog_s[2] != tog_s[1]) begin ioctl_addr <= adr; ioctl_dout <= dat; ioctl_index <= {7'b0, idx}; end
