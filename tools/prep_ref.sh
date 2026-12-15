@@ -41,6 +41,18 @@ a="`ifndef VERILATOR\n    dq_pad <= wr_cycle ? (prog_en ? prog_din : din) : 16'h
 assert a in sd
 sd=sd.replace(a,"`ifdef SDRAM_SPLIT\n    sdram_din <= prog_en ? prog_din : din;\n    sdram_dq_oe <= wr_cycle;\n`elsif VERILATOR\n    sdram_din <= prog_en ? prog_din : din;\n`else\n    dq_pad <= wr_cycle ? (prog_en ? prog_din : din) : 16'hzzzz;\n`endif")
 open(P+'/jtframe_sdram64.v','w').write(sd)
+# jtcps1_sound / jtcps1_game: debug taps for the sound path (Z80 writes to YM2151/OKI, latch reads, IRQ) routed out through extra ports
+so=open(R+'/jtcores/cores/cps1/hdl/jtcps1_sound.v').read()
+so=so.replace("    input         [ 7:0] debug_bus\n);","    input         [ 7:0] debug_bus,\n    output               dbg_fm_wr, dbg_fm_a0, dbg_oki_wr, dbg_latch_rd, dbg_int_n,\n    output        [ 7:0] dbg_z80_dout\n);",1)
+assert "dbg_z80_dout" in so
+so=so.replace("jtframe_z80_romwait u_cpu(","assign dbg_fm_wr = fm_cs & ~WRn;\nassign dbg_fm_a0 = A[0];\nassign dbg_oki_wr = ~oki_wrn;\nassign dbg_latch_rd = (latch0_cs | latch1_cs) & ~rd_n;\nassign dbg_int_n = int_n;\nassign dbg_z80_dout = dout;\n\njtframe_z80_romwait u_cpu(",1)
+open(P+'/jtcps1_sound.v','w').write(so)
+ga=open(R+'/jtcores/cores/cps1/hdl/jtcps1_game.v').read()
+a="    .pcm            ( pcm           ),\n    .debug_bus      ( debug_bus     )\n);"
+assert a in ga
+ga=ga.replace(a,"    .pcm            ( pcm           ),\n    .debug_bus      ( debug_bus     ),\n    .dbg_fm_wr(dbg_fm_wr), .dbg_fm_a0(dbg_fm_a0), .dbg_oki_wr(dbg_oki_wr), .dbg_latch_rd(dbg_latch_rd), .dbg_int_n(dbg_int_n), .dbg_z80_dout(dbg_z80_dout)\n);",1)
+ga=ga.replace("\nendmodule","\nassign dbg_lat0 = snd_latch0;\nassign dbg_lat1 = snd_latch1;\nendmodule")
+open(P+'/jtcps1_game.v','w').write(ga)
 # lcache: tag RAM in LUT RAM (cps1_tagram) so that TAG_RAM=1 can be used without the BRAM clk-to-q
 l=open(R+'/jtcores/modules/jtframe/hdl/sdram/jtframe_romrq_lcache.v').read()
 assert "jtframe_dual_ram #(\n            .DW( SDRAMW-CACHE_AW+1 )" in l

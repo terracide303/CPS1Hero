@@ -10,6 +10,9 @@
     output signed [15:0] fm_r,
     output signed [13:0] pcm,
     output        [ 1:0] pcm_rcen,
+    // debug taps of the sound path
+    output dbg_fm_wr, dbg_fm_a0, dbg_oki_wr, dbg_latch_rd, dbg_int_n,
+    output [7:0] dbg_z80_dout, dbg_lat0, dbg_lat1,
     // Download / programming
     input   [21:0]  prog_addr,
     input   [ 7:0]  prog_data,

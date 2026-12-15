@@ -49,6 +49,8 @@ module cps1_core #(parameter CLKCPU_KHZ=`CPS1_CLKCPU_KHZ)(
 `ifdef VERILATOR
     output [15:0] dbgz_a, output dbgz_m1n, dbgz_fm_wr, dbgz_oki_wr, dbgz_rom_cs, dbgz_rom_ok, output [7:0] dbgz_lat0, dbgz_lat1,
 `endif
+    output dbg_fm_wr, dbg_fm_a0, dbg_oki_wr, dbg_latch_rd, dbg_int_n, output [7:0] dbg_z80_dout, dbg_lat0, dbg_lat1,
+    output signed [15:0] dbg_fm_l, dbg_fm_r, output signed [13:0] dbg_pcm,
     output [20:1] dbg_ram_addr, output dbg_ram_we, output dbg_ram_ok, output [15:0] dbg_ram_din, dbg_ram_data, output [1:0] dbg_ram_dsn, output [15:0] dbg_main_data,
     // SDRAM pins
 `ifdef SDRAM_SPLIT
@@ -143,6 +145,7 @@ jtcps1_game u_game(
     .dip_fxlevel( 2'd2      ),
     .gfx_en     ( 4'hf      ),
     .debug_bus  ( 8'd0      ), .debug_view( debug_view ),
+    .dbg_fm_wr(dbg_fm_wr), .dbg_fm_a0(dbg_fm_a0), .dbg_oki_wr(dbg_oki_wr), .dbg_latch_rd(dbg_latch_rd), .dbg_int_n(dbg_int_n), .dbg_z80_dout(dbg_z80_dout), .dbg_lat0(dbg_lat0), .dbg_lat1(dbg_lat1),
     .cen_fm     ( cen_fm    ), .cen_fm2( cen_fm2 ), .cen_oki( cen_oki ),
     .fm_l       ( fm_l      ), .fm_r( fm_r ), .pcm( pcm ), .pcm_rcen( pcm_rcen ),
     .prog_addr  ( raw_addr  ), .prog_data( raw_data[7:0] ), .prog_we( prog_we ), .prog_ba( prog_ba ),
@@ -168,6 +171,7 @@ wire signed [16:0] mix_r = {fm_r[15],fm_r} + {{2{pcm[13]}},pcm,1'b0};
 function signed [15:0] sat(input signed [16:0] v);
     sat = (v[16]!=v[15]) ? {v[16],{15{~v[16]}}} : v[15:0];
 endfunction
+assign dbg_fm_l = fm_l, dbg_fm_r = fm_r, dbg_pcm = pcm;
 assign snd_l = sat(mix_l);
 assign snd_r = sat(mix_r);
 

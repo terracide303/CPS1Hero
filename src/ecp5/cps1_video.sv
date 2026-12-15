@@ -14,7 +14,10 @@ module cps1_video (
 	output reg [31:0] dbg_nz_last = 0,      // visible pixels with non-zero RGB written in the last complete frame
 	output reg [23:0] dbg_rgb_or = 0,       // sticky OR of the visible core RGB
 	output reg [17:0] dbg_q_or = 0,         // sticky OR of the line-buffer read data while showing the game
-	output reg [15:0] dbg_vstarts = 0       // frame starts seen by the HDMI side
+	output reg [15:0] dbg_vstarts = 0,      // frame starts seen by the HDMI side
+	output reg [15:0] dbg_aw_pk_l = 0, dbg_aw_pk_r = 0,   // sticky peaks (absolute) of the 48 kHz hold registers
+	output reg [31:0] dbg_aticks = 0, dbg_aw_nz = 0,       // 48 kHz sample ticks, non-zero held samples
+	output [31:0] dbg_pkt
 );
 // ---------------- write side (clk_core) ----------------
 reg [17:0] lbuf [0:1023];   // two banks of 512 pixels (6 bits per colour)
@@ -81,7 +84,12 @@ always @(posedge clk_pix) begin
 	clk_audio <= aacc[31];
 	aclk_tick <= (clk_audio != aacc[31]);
 	l_s1 <= ch_left; l_s2 <= l_s1; r_s1 <= ch_right; r_s2 <= r_s1;
-	if (aclk_tick) begin aw[0] <= l_s2; aw[1] <= r_s2; end
+	if (aclk_tick) begin aw[0] <= l_s2; aw[1] <= r_s2;
+		dbg_aticks <= dbg_aticks + 1'd1;
+		if ({l_s2, r_s2} != 32'd0) dbg_aw_nz <= dbg_aw_nz + 1'd1;
+		if ((l_s2[15] ? -l_s2 : l_s2) > dbg_aw_pk_l) dbg_aw_pk_l <= l_s2[15] ? -l_s2 : l_s2;
+		if ((r_s2[15] ? -r_s2 : r_s2) > dbg_aw_pk_r) dbg_aw_pk_r <= r_s2[15] ? -r_s2 : r_s2;
+	end
 end
 
 // ---- OSD overlay (NanoMig osd_u8g2): 272x144 window centred in the 640x448 active area ----
@@ -112,6 +120,6 @@ hdmi_cps1 #(.VIDEO_ID_CODE(201), .BIT_WIDTH(10), .BIT_HEIGHT(10), .START_X(0), .
 	.clk_pixel_x5(clk_x5), .clk_pixel(clk_pix), .clk_audio(clk_audio),
 	.reset(hreset), .rgb(rgb), .audio_sample_word(aw),
 	.tmds(tmds), .tmds_clock(tmds_clk), .cx(cx), .cy(cy),
-	.frame_width(), .frame_height(), .screen_width(), .screen_height());
+	.frame_width(), .frame_height(), .screen_width(), .screen_height(), .dbg_pkt_cnt(dbg_pkt));
 assign gpdi_dp = {tmds_clk, tmds[2], tmds[1], tmds[0]};
 endmodule

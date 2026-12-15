@@ -166,6 +166,7 @@ wire LHBL, LVBL, HS, VS, init, dwnld_busy;
 wire signed [15:0] snd_l, snd_r;
 wire [7:0] ioctl_din;
 wire sd_ldqm, sd_udqm;
+wire z_fm_wr, z_fm_a0, z_oki_wr, z_lat_rd, z_int_n; wire [7:0] z_dout, z_lat0, z_lat1; wire signed [15:0] z_fm_l, z_fm_r; wire signed [13:0] z_pcm;
 wire [7:0] d_snd_data; wire [18:0] d_snd_addr; wire d_snd_ok; wire [31:0] d_obj_data; wire [15:0] d_main_data; wire [20:1] d_ram_addr_u; wire d_ram_we_u, d_ram_ok_u; wire [15:0] d_ram_din_u, d_ram_data_u; wire [1:0] d_ram_dsn_u;
 wire d_main_cs, d_main_ok, d_ram_cs, d_scr_cs, d_snd_cs, d_pcm_cs, d_obj_ok, d_pcm_ok, d_ba_rdy, d_hold; wire [21:1] d_main_addr;
 // Explicit bidirectional pads (SDRAM data bus, SD CMD and DAT): the yosys-slang in the build toolchain drops the tri-state of an `inout` + 'z'.
@@ -189,13 +190,15 @@ cps1_core core(
 	.ioctl_rom(ioctl_downl), .ioctl_addr(ioctl_addr[25:0]), .ioctl_dout(ioctl_dout), .ioctl_wr(ioctl_wr),
 	.ioctl_din(ioctl_din), .ioctl_ram(1'b0), .dwnld_busy(dwnld_busy), .init(init),
 	.dbg_main_cs(d_main_cs), .dbg_main_ok(d_main_ok), .dbg_ram_cs(d_ram_cs), .dbg_scr_cs(d_scr_cs), .dbg_snd_cs(d_snd_cs),
-	.dbg_pcm_cs(d_pcm_cs), .dbg_obj_ok(d_obj_ok), .dbg_pcm_ok(d_pcm_ok), .dbg_ba_rdy(d_ba_rdy), .dbg_hold_rst(d_hold), .dbg_main_addr(d_main_addr), .dbg_snd_data(d_snd_data), .dbg_snd_addr(d_snd_addr), .dbg_snd_ok(d_snd_ok), .dbg_obj_data(d_obj_data),
+	.dbg_pcm_cs(d_pcm_cs), .dbg_obj_ok(d_obj_ok), .dbg_pcm_ok(d_pcm_ok), .dbg_ba_rdy(d_ba_rdy), .dbg_hold_rst(d_hold), .dbg_main_addr(d_main_addr), .dbg_fm_wr(z_fm_wr), .dbg_fm_a0(z_fm_a0), .dbg_oki_wr(z_oki_wr), .dbg_latch_rd(z_lat_rd), .dbg_int_n(z_int_n), .dbg_z80_dout(z_dout), .dbg_lat0(z_lat0), .dbg_lat1(z_lat1), .dbg_fm_l(z_fm_l), .dbg_fm_r(z_fm_r), .dbg_pcm(z_pcm),
+	.dbg_snd_data(d_snd_data), .dbg_snd_addr(d_snd_addr), .dbg_snd_ok(d_snd_ok), .dbg_obj_data(d_obj_data),
 	.dbg_ram_addr(d_ram_addr_u), .dbg_ram_we(d_ram_we_u), .dbg_ram_ok(d_ram_ok_u), .dbg_ram_din(d_ram_din_u), .dbg_ram_data(d_ram_data_u), .dbg_ram_dsn(d_ram_dsn_u), .dbg_main_data(d_main_data),
 	.sdram_dq(sdram_dq_in), .sdram_din(sdram_din), .sdram_dq_oe(sdram_dq_oe), .sdram_a(O_sdram_addr), .sdram_dqml(sd_ldqm), .sdram_dqmh(sd_udqm),
 	.sdram_ba(O_sdram_ba), .sdram_nwe(O_sdram_wen_n), .sdram_ncas(O_sdram_cas_n), .sdram_nras(O_sdram_ras_n),
 	.sdram_ncs(O_sdram_cs_n), .sdram_cke(O_sdram_cke));
 assign O_sdram_dqm = {sd_udqm, sd_ldqm};
 
+wire [15:0] v_pk_l, v_pk_r; wire [31:0] v_aticks, v_awnz, v_pkt;
 wire [31:0] v_nz_last; wire [23:0] v_rgb_or; wire [17:0] v_q_or; wire [15:0] v_vstarts;
 // ---------------- video out ----------------
 wire clk_pix, clk_x5, vid_locked;
@@ -204,7 +207,7 @@ cps1_video video(.clk_core(clk_hi), .test(!loaded), .ce_pix(pxl_cen), .ch_left(s
 	.HBlank(~LHBL), .VBlank(~LVBL),
 	.clk_pix(clk_pix), .clk_x5(clk_x5), .rst_n(vid_locked), .clk48(clk_lo), .rst48(rst_lo),
 	.osd_strobe(mcu_osd_strobe), .osd_start(mcu_start), .osd_data(mcu_data_out), .gpdi_dp(gpdi_dp),
-	.dbg_nz_last(v_nz_last), .dbg_rgb_or(v_rgb_or), .dbg_q_or(v_q_or), .dbg_vstarts(v_vstarts));
+	.dbg_nz_last(v_nz_last), .dbg_rgb_or(v_rgb_or), .dbg_q_or(v_q_or), .dbg_vstarts(v_vstarts), .dbg_aw_pk_l(v_pk_l), .dbg_aw_pk_r(v_pk_r), .dbg_aticks(v_aticks), .dbg_aw_nz(v_awnz), .dbg_pkt(v_pkt));
 
 // ---------------- status + JTAG debug probe (ER1) ----------------
 assign leds = {HS, VS, game_rst, loaded, loading};
@@ -280,6 +283,27 @@ always @(posedge clk_hi) begin
 	end
 end
 `endif
+// Sound probe (clk_lo domain): Z80 writes to YM2151 / OKI6295, latch reads, YM IRQs, audio levels
+reg zfm_d = 0, zoki_d = 0, zlat_d = 0, zint_d = 1; reg [15:0] n_ymwr = 0, n_okiwr = 0, n_latrd = 0, n_latchg = 0, n_keyon = 0, n_irq = 0;
+reg [7:0] ym_addr = 0, last_ym_a = 0, last_ym_d = 0, last_oki = 0, lat0_d = 0, lat1_d = 0; reg [31:0] n_mix_nz = 0;
+reg [15:0] pk_fm = 0, pk_pcm = 0, pk_mixl = 0, pk_mixr = 0;
+function [15:0] absv(input signed [15:0] v); absv = v[15] ? -v : v; endfunction
+always @(posedge clk_lo) begin
+	zfm_d <= z_fm_wr; zoki_d <= z_oki_wr; zlat_d <= z_lat_rd; zint_d <= z_int_n; lat0_d <= z_lat0; lat1_d <= z_lat1;
+	if (z_fm_wr & ~zfm_d) begin
+		n_ymwr <= n_ymwr + 1'd1;
+		if (!z_fm_a0) ym_addr <= z_dout; else begin last_ym_a <= ym_addr; last_ym_d <= z_dout; if (ym_addr == 8'h08 && z_dout[6:3] != 4'd0) n_keyon <= n_keyon + 1'd1; end
+	end
+	if (z_oki_wr & ~zoki_d) begin n_okiwr <= n_okiwr + 1'd1; last_oki <= z_dout; end
+	if (z_lat_rd & ~zlat_d) n_latrd <= n_latrd + 1'd1;
+	if (z_lat0 != lat0_d || z_lat1 != lat1_d) n_latchg <= n_latchg + 1'd1;
+	if (~z_int_n & zint_d) n_irq <= n_irq + 1'd1;
+	if ((snd_l != 0) || (snd_r != 0)) n_mix_nz <= n_mix_nz + 1'd1;
+	if (absv(z_fm_l) > pk_fm) pk_fm <= absv(z_fm_l);
+	if (absv({{2{z_pcm[13]}}, z_pcm}) > pk_pcm) pk_pcm <= absv({{2{z_pcm[13]}}, z_pcm});
+	if (absv(snd_l) > pk_mixl) pk_mixl <= absv(snd_l);
+	if (absv(snd_r) > pk_mixr) pk_mixr <= absv(snd_r);
+end
 reg [31:0] n_rombytes = 0, last_size = 0; reg [15:0] n_sel = 0, n_acc = 0;
 always @(posedge clk_lo) begin
 	if (rom_selection_strobe) begin n_sel <= n_sel + 1'd1; last_size <= sd_img_size[31:0]; end
@@ -294,6 +318,6 @@ jtag_dbg #(.W(32*60)) dbg (.data({{16'h0, v_vstarts}, {14'h0, v_q_or}, {8'h0, v_
 	{11'h0, ring[8]}, {11'h0, ring[9]}, {11'h0, ring[10]}, {11'h0, ring[11]}, {11'h0, ring[12]}, {11'h0, ring[13]}, {11'h0, ring[14]}, {11'h0, ring[15]}, {28'h0, ringp},
 	{11'h0, first8[0]}, {11'h0, first8[1]}, {11'h0, first8[2]}, {11'h0, first8[3]}, {11'h0, first8[4]}, {11'h0, first8[5]}, {11'h0, first8[6]}, {11'h0, first8[7]}, n_cmdfall, n_sdclk, {stat_seen[15:0], n_statchg}, {16'h0, 6'h0, cmd_hi_seen, cmd_lo_seen, dat_hi_seen, dat_lo_seen}, {24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
 `else
-jtag_dbg #(.W(32*27)) dbg (.data({n_cmdfall, n_sdclk, {stat_seen[15:0], n_statchg}, {16'h0, 6'h0, cmd_hi_seen, cmd_lo_seen, dat_hi_seen, dat_lo_seen}, {24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
+jtag_dbg #(.W(32*37)) dbg (.data({v_pkt, v_aticks, {v_pk_l, v_pk_r}, {pk_mixl, pk_mixr}, {pk_fm, pk_pcm}, n_mix_nz, {last_ym_a, last_ym_d, last_oki, z_lat0}, {n_keyon, n_irq}, {n_latrd, n_latchg}, {n_ymwr, n_okiwr}, n_cmdfall, n_sdclk, {stat_seen[15:0], n_statchg}, {16'h0, 6'h0, cmd_hi_seen, cmd_lo_seen, dat_hi_seen, dat_lo_seen}, {24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
 `endif
 endmodule

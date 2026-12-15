@@ -87,7 +87,8 @@ module hdmi_cps1
     output logic [BIT_WIDTH-1:0] frame_width,
     output logic [BIT_HEIGHT-1:0] frame_height,
     output logic [BIT_WIDTH-1:0] screen_width,
-    output logic [BIT_HEIGHT-1:0] screen_height
+    output logic [BIT_HEIGHT-1:0] screen_height,
+    output logic [31:0] dbg_pkt_cnt = 32'd0   // data-island packets started (any type)
 );
 
 localparam int NUM_CHANNELS = 3;
@@ -291,6 +292,7 @@ generate
         assign data_island_period_instantaneous = num_packets_alongside > 0 && cx >= screen_width + 14 && cx < screen_width + 14 + num_packets_alongside * 32;
         logic packet_enable;
         assign packet_enable = data_island_period_instantaneous && 5'(cx + screen_width + 18) == 5'd0;
+        always_ff @(posedge clk_pixel) if (packet_enable) dbg_pkt_cnt <= dbg_pkt_cnt + 1'd1;
 
         logic data_island_guard = 0;
         logic data_island_preamble = 0;
