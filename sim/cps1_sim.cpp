@@ -8,6 +8,7 @@
 #include <vector>
 #include <string>
 #include <map>
+#include <algorithm>
 #include "Vcps1_core.h"
 #include "verilated.h"
 #include "sdram.h"
@@ -22,6 +23,7 @@ static uint64_t cyc = 0;              // clk72 cycles
 static const uint64_t HALF_PS = SIM_HALF_PS; // 72 MHz half period (6944 ps); 80 MHz: 6250
 
 // frame capture
+static std::vector<int16_t> wav; static double wacc=0;
 static std::vector<uint8_t> fb(512*300*3);
 static int px = 0, py = 0, frames = 0;
 static bool lhbl_d = false, lvbl_d = false, vs_d = false;
@@ -62,6 +64,7 @@ static void step_cycle(int half) {
     top->pxl_cen  = pc==0;
     top->pxl2_cen = pc==0 || pc==SIM_PXL/2;
     top->clk = 1; top->eval(); simtime_ps += HALF_PS;
+    wacc += 48000.0*2*HALF_PS*1e-12; if(wacc>=1.0){ wacc-=1.0; wav.push_back((int16_t)top->snd_l); wav.push_back((int16_t)top->snd_r); }
     // video capture on rising edge when cen
     if( top->pxl_cen ) {
         bool vis = top->LHBL && top->LVBL;
@@ -72,6 +75,8 @@ static void step_cycle(int half) {
         if( lvbl_d && !top->LVBL ) {                           // frame done
             if( frames % dump_every == 0 ) save_frame(maxx+1, py);
             frames++; last_frame_cyc = cyc; maxx=0;
+            { static int ca=getenv("COIN_AT")?atoi(getenv("COIN_AT")):-1, sa=getenv("START_AT")?atoi(getenv("START_AT")):-1;
+              top->coin = (ca>=0 && frames>=ca && frames<ca+8) ? 0xe : 0xf; top->cab_1p = (sa>=0 && frames>=sa && frames<sa+8) ? 0xe : 0xf; }
             if(frames==40) hist_on=1;
             if(frames==41){ hist_on=0; fprintf(stderr,"ADDR HISTOGRAM frame 40: %zu distinct\n", hist.size()); for(auto&kv:hist) fprintf(stderr,"  %06x %u\n", kv.first, kv.second); }
             if( frames%5==0 ) fprintf(stderr, "frame %d: main reqs %llu ok %llu last addr %06x max %06x ram %llu scr %llu snd %llu hold=%d init=%d busy=%d sdram act %llu rd %llu wr %llu ref %llu\n", frames, (unsigned long long)n_main,(unsigned long long)n_mok, last_main<<1, maxmain<<1, (unsigned long long)n_ram,(unsigned long long)n_scr,(unsigned long long)n_snd, (int)top->dbg_hold_rst, (int)top->init, (int)top->dwnld_busy, (unsigned long long)c_act,(unsigned long long)c_rd,(unsigned long long)c_wr,(unsigned long long)c_ref);
@@ -135,5 +140,8 @@ int main(int argc, char **argv) {
     uint64_t t0 = cyc;
     while( frames < want_frames && (cyc - t0) < 72000000ULL*60 ) step_clk36();
     fprintf(stderr, "ran %d frames in %llu clk72 cycles\n", frames, (unsigned long long)(cyc-t0));
+    { std::string wn = outdir + "/audio.wav"; FILE *f = fopen(wn.c_str(), "wb"); if(f){ uint32_t n = wav.size()*2, r=48000, br=48000*4; uint16_t ch=2, bps=16, ba=4, fmt=1; uint32_t cs=16, tot=36+n;
+        fwrite("RIFF",1,4,f); fwrite(&tot,4,1,f); fwrite("WAVEfmt ",1,8,f); fwrite(&cs,4,1,f); fwrite(&fmt,2,1,f); fwrite(&ch,2,1,f); fwrite(&r,4,1,f); fwrite(&br,4,1,f); fwrite(&ba,2,1,f); fwrite(&bps,2,1,f); fwrite("data",1,4,f); fwrite(&n,4,1,f); fwrite(wav.data(),2,wav.size(),f); fclose(f);
+        int mx=0; for(auto v:wav) mx = std::max(mx, abs((int)v)); fprintf(stderr,"audio: %zu samples, peak %d\n", wav.size()/2, mx); } }
     top->final(); delete top; return 0;
 }
