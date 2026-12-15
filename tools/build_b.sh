@@ -7,11 +7,11 @@ R=$(cd "$(dirname "$0")/.." && pwd); REF=$R/ref; JC=$REF/jtcores; JF=$JC/modules
 OUT=${1:-$R/build/b}; mkdir -p $OUT; cd $OUT
 $R/tools/prep_ref.sh
 cp $REF/patched/*.mem $REF/patched/pal_lut.hex $R/src/ecp5/companion/cps1_xml.hex .
-DEFS="-D SYNTHESIS -D LATTICE -D ENABLE_ROM_LOADER -D INFER_DPRAM -D YOSYS -D NO_FILTER -D XML_GZIP_LEN=417 -D CPS1 -D JTFRAME_MEMGEN -D JTFRAME_CLK48 -D JTFRAME_PXLCLK=8 -D JTFRAME_COLORW=8 -D JTFRAME_WIDTH=384 -D JTFRAME_HEIGHT=224
+DEFS="-D SYNTHESIS -D LATTICE -D ENABLE_ROM_LOADER -D YOSYS -D NO_FILTER -D XML_GZIP_LEN=417 -D CPS1 -D JTFRAME_MEMGEN -D JTFRAME_CLK48 -D JTFRAME_PXLCLK=8 -D JTFRAME_COLORW=8 -D JTFRAME_WIDTH=384 -D JTFRAME_HEIGHT=224
  -D JTFRAME_BUTTONS=6 -D JTFRAME_DIAL -D JTFRAME_STEREO -D JTFRAME_HEADER=64 -D JTFRAME_IOCTL_RD=128 -D JTFRAME_DIPBASE=16 -D JTFRAME_NOMULTIWAY
  -D JTFRAME_BA0_AUTOPRECH=1 -D JTFRAME_BA0_LEN=64 -D JTFRAME_BA2_LEN=64 -D JTFRAME_BA3_LEN=64 -D ROMCACHE -D CPS_OBJ_LATCH=1
  -D JTFRAME_MCLK=${MCLK:-40000000} ${CLKDEF:--D CPS1_CLKCPU40} $EXTRADEFS -D JTFRAME_DEBUG_VPOS=4 -D JTFRAME_RATE=59.64 -D JTFRAME_SDRAM_LARGE=0"
-FILES="$R/src/core/cps1_core.v $R/src/core/jtcps1_header.v $R/src/core/cps1_tagram.v $REF/patched/jtframe_romrq_lcache.v $R/src/top/prim_stubs.v $R/src/top/pll_cps1.v $R/src/ecp5/pll_vid27.v $R/src/ecp5/jtag_dbg.v $R/src/ecp5/cps1_ecp5_top.sv $R/src/ecp5/cps1_video.sv $R/src/ecp5/hdmi/*.sv $R/src/ecp5/companion/mcu_spi.v $R/src/ecp5/companion/sd_card.v $R/src/ecp5/companion/sd_rw.v $R/src/ecp5/companion/sdcmd_ctrl.v $R/src/ecp5/companion/osd_u8g2.v $R/src/ecp5/companion/rom_loader_sd.sv $R/src/ecp5/companion/sysctrl_cps1.v $R/src/ecp5/companion/hid_cps1.v
+FILES="$R/src/core/cps1_core.v $R/src/core/jtcps1_header.v $R/src/core/cps1_tagram.v $REF/patched/jtframe_romrq_lcache.v $R/src/top/prim_stubs.v $R/src/top/pll_cps1.v $R/src/ecp5/pll_vid27.v $R/src/ecp5/jtag_dbg.v $R/src/ecp5/cps1_ecp5_top.sv $R/src/ecp5/cps1_video.sv $R/src/ecp5/hdmi/*.sv $R/src/ecp5/companion/mcu_spi.v $R/src/ecp5/companion/sd_card.v $R/src/ecp5/companion/sector_dpram.v $R/src/top/dp16kd_stub.v $R/src/ecp5/companion/sd_rw.v $R/src/ecp5/companion/sdcmd_ctrl.v $R/src/ecp5/companion/osd_u8g2.v $R/src/ecp5/companion/rom_loader_sd.sv $R/src/ecp5/companion/sysctrl_cps1.v $R/src/ecp5/companion/hid_cps1.v
  $(ls $H/*.v | grep -v -E 'gfx_map.v|jtcps1_main.v|jtcps1_pal.v|jtcps1_header' | tr '\n' ' ') $REF/patched/jtcps1_main.v $REF/patched/jtcps1_pal.v
  $REF/patched/fx68k.sv $REF/patched/fx68kAlu.sv $REF/patched/uaddrPla.sv
  $(cat $R/tools/est/ip_files.txt | sed "s|/tmp/ext2tmp/cps1|$R|" | tr '\n' ' ')
