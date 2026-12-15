@@ -45,7 +45,12 @@ module cps1_core #(parameter CLKCPU_KHZ=`CPS1_CLKCPU_KHZ)(
     output        dbg_main_cs, dbg_main_ok, dbg_ram_cs, dbg_scr_cs, dbg_snd_cs, dbg_pcm_cs, dbg_obj_ok, dbg_hold_rst,
     output [21:1] dbg_main_addr,
     // SDRAM pins
+`ifdef VERILATOR
+    input  [15:0] sdram_dq,          // simulation: the C++ SDRAM model drives it, sdram_din carries the written data
+    output [15:0] sdram_din,
+`else
     inout  [15:0] sdram_dq,
+`endif
     output [12:0] sdram_a,
     output        sdram_dqml, sdram_dqmh,
     output [ 1:0] sdram_ba,
@@ -294,6 +299,9 @@ always @(posedge clk) begin
     else rfsh_cnt <= rfsh_cnt + 13'd1;
 end
 
+`ifdef VERILATOR
+wire [15:0] dq_w = sdram_dq;
+`endif
 jtframe_sdram64 #(
     .AW           ( SDRAMW-1 ),
     .HF           ( 1  ),
@@ -327,7 +335,12 @@ jtframe_sdram64 #(
     .prog_ack   ( prog_ack ),
     .rfsh       ( rfsh ),
     .dout       ( data_read ),
+`ifdef VERILATOR
+    .sdram_dq   ( dq_w ),
+    .sdram_din  ( sdram_din ),
+`else
     .sdram_dq   ( sdram_dq ),
+`endif
     .sdram_a    ( sdram_a ),
     .sdram_dqml ( sdram_dqml ), .sdram_dqmh( sdram_dqmh ),
     .sdram_ba   ( sdram_ba ),
