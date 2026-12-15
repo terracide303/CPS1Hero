@@ -166,6 +166,7 @@ wire LHBL, LVBL, HS, VS, init, dwnld_busy;
 wire signed [15:0] snd_l, snd_r;
 wire [7:0] ioctl_din;
 wire sd_ldqm, sd_udqm;
+wire z_m1n, z_rst, z_wait; wire [15:0] z_a; wire [7:0] z_din;
 wire z_fm_wr, z_fm_a0, z_oki_wr, z_lat_rd, z_int_n; wire [7:0] z_dout, z_lat0, z_lat1; wire signed [15:0] z_fm_l, z_fm_r; wire signed [13:0] z_pcm;
 wire [7:0] d_snd_data; wire [18:0] d_snd_addr; wire d_snd_ok; wire [31:0] d_obj_data; wire [15:0] d_main_data; wire [20:1] d_ram_addr_u; wire d_ram_we_u, d_ram_ok_u; wire [15:0] d_ram_din_u, d_ram_data_u; wire [1:0] d_ram_dsn_u;
 wire d_main_cs, d_main_ok, d_ram_cs, d_scr_cs, d_snd_cs, d_pcm_cs, d_obj_ok, d_pcm_ok, d_ba_rdy, d_hold; wire [21:1] d_main_addr;
@@ -190,7 +191,7 @@ cps1_core core(
 	.ioctl_rom(ioctl_downl), .ioctl_addr(ioctl_addr[25:0]), .ioctl_dout(ioctl_dout), .ioctl_wr(ioctl_wr),
 	.ioctl_din(ioctl_din), .ioctl_ram(1'b0), .dwnld_busy(dwnld_busy), .init(init),
 	.dbg_main_cs(d_main_cs), .dbg_main_ok(d_main_ok), .dbg_ram_cs(d_ram_cs), .dbg_scr_cs(d_scr_cs), .dbg_snd_cs(d_snd_cs),
-	.dbg_pcm_cs(d_pcm_cs), .dbg_obj_ok(d_obj_ok), .dbg_pcm_ok(d_pcm_ok), .dbg_ba_rdy(d_ba_rdy), .dbg_hold_rst(d_hold), .dbg_main_addr(d_main_addr), .dbg_fm_wr(z_fm_wr), .dbg_fm_a0(z_fm_a0), .dbg_oki_wr(z_oki_wr), .dbg_latch_rd(z_lat_rd), .dbg_int_n(z_int_n), .dbg_z80_dout(z_dout), .dbg_lat0(z_lat0), .dbg_lat1(z_lat1), .dbg_fm_l(z_fm_l), .dbg_fm_r(z_fm_r), .dbg_pcm(z_pcm),
+	.dbg_pcm_cs(d_pcm_cs), .dbg_obj_ok(d_obj_ok), .dbg_pcm_ok(d_pcm_ok), .dbg_ba_rdy(d_ba_rdy), .dbg_hold_rst(d_hold), .dbg_main_addr(d_main_addr), .dbg_fm_wr(z_fm_wr), .dbg_fm_a0(z_fm_a0), .dbg_oki_wr(z_oki_wr), .dbg_latch_rd(z_lat_rd), .dbg_int_n(z_int_n), .dbg_z80_dout(z_dout), .dbg_m1_n(z_m1n), .dbg_z80_rst(z_rst), .dbg_rom_wait(z_wait), .dbg_z80_a(z_a), .dbg_z80_din(z_din), .dbg_lat0(z_lat0), .dbg_lat1(z_lat1), .dbg_fm_l(z_fm_l), .dbg_fm_r(z_fm_r), .dbg_pcm(z_pcm),
 	.dbg_snd_data(d_snd_data), .dbg_snd_addr(d_snd_addr), .dbg_snd_ok(d_snd_ok), .dbg_obj_data(d_obj_data),
 	.dbg_ram_addr(d_ram_addr_u), .dbg_ram_we(d_ram_we_u), .dbg_ram_ok(d_ram_ok_u), .dbg_ram_din(d_ram_din_u), .dbg_ram_data(d_ram_data_u), .dbg_ram_dsn(d_ram_dsn_u), .dbg_main_data(d_main_data),
 	.sdram_dq(sdram_dq_in), .sdram_din(sdram_din), .sdram_dq_oe(sdram_dq_oe), .sdram_a(O_sdram_addr), .sdram_dqml(sd_ldqm), .sdram_dqmh(sd_udqm),
@@ -304,6 +305,17 @@ always @(posedge clk_lo) begin
 	if (absv(snd_l) > pk_mixl) pk_mixl <= absv(snd_l);
 	if (absv(snd_r) > pk_mixr) pk_mixr <= absv(snd_r);
 end
+// Z80 opcode-fetch trace: first 16 M1 events after each Z80 reset and the last 8; {din, A}
+reg [23:0] zf [0:15]; reg [4:0] zfn = 0; reg [23:0] zr [0:7]; reg [2:0] zrp = 0; reg zm1_d = 1, zrst_d = 0; reg [31:0] n_m1 = 0, n_zwait = 0; reg [15:0] n_zrst = 0;
+always @(posedge clk_lo) begin
+	zm1_d <= z_m1n; zrst_d <= z_rst;
+	if (z_rst & ~zrst_d) begin n_zrst <= n_zrst + 1'd1; zfn <= 0; end
+	if (z_wait) n_zwait <= n_zwait + 1'd1;
+	if (z_m1n & ~zm1_d & ~z_rst) begin
+		n_m1 <= n_m1 + 1'd1; zr[zrp] <= {z_din, z_a}; zrp <= zrp + 1'd1;
+		if (!zfn[4]) begin zf[zfn[3:0]] <= {z_din, z_a}; zfn <= zfn + 1'd1; end
+	end
+end
 reg [31:0] n_rombytes = 0, last_size = 0; reg [15:0] n_sel = 0, n_acc = 0;
 always @(posedge clk_lo) begin
 	if (rom_selection_strobe) begin n_sel <= n_sel + 1'd1; last_size <= sd_img_size[31:0]; end
@@ -318,6 +330,6 @@ jtag_dbg #(.W(32*60)) dbg (.data({{16'h0, v_vstarts}, {14'h0, v_q_or}, {8'h0, v_
 	{11'h0, ring[8]}, {11'h0, ring[9]}, {11'h0, ring[10]}, {11'h0, ring[11]}, {11'h0, ring[12]}, {11'h0, ring[13]}, {11'h0, ring[14]}, {11'h0, ring[15]}, {28'h0, ringp},
 	{11'h0, first8[0]}, {11'h0, first8[1]}, {11'h0, first8[2]}, {11'h0, first8[3]}, {11'h0, first8[4]}, {11'h0, first8[5]}, {11'h0, first8[6]}, {11'h0, first8[7]}, n_cmdfall, n_sdclk, {stat_seen[15:0], n_statchg}, {16'h0, 6'h0, cmd_hi_seen, cmd_lo_seen, dat_hi_seen, dat_lo_seen}, {24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
 `else
-jtag_dbg #(.W(32*37)) dbg (.data({v_pkt, v_aticks, {v_pk_l, v_pk_r}, {pk_mixl, pk_mixr}, {pk_fm, pk_pcm}, n_mix_nz, {last_ym_a, last_ym_d, last_oki, z_lat0}, {n_keyon, n_irq}, {n_latrd, n_latchg}, {n_ymwr, n_okiwr}, n_cmdfall, n_sdclk, {stat_seen[15:0], n_statchg}, {16'h0, 6'h0, cmd_hi_seen, cmd_lo_seen, dat_hi_seen, dat_lo_seen}, {24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
+jtag_dbg #(.W(32*(37+1+1+1+8+16))) dbg (.data({{8'h0, zr[0]}, {8'h0, zr[1]}, {8'h0, zr[2]}, {8'h0, zr[3]}, {8'h0, zr[4]}, {8'h0, zr[5]}, {8'h0, zr[6]}, {8'h0, zr[7]}, {8'h0, zf[0]}, {8'h0, zf[1]}, {8'h0, zf[2]}, {8'h0, zf[3]}, {8'h0, zf[4]}, {8'h0, zf[5]}, {8'h0, zf[6]}, {8'h0, zf[7]}, {8'h0, zf[8]}, {8'h0, zf[9]}, {8'h0, zf[10]}, {8'h0, zf[11]}, {8'h0, zf[12]}, {8'h0, zf[13]}, {8'h0, zf[14]}, {8'h0, zf[15]}, n_zwait, n_m1, {13'h0, zrp, n_zrst}, v_pkt, v_aticks, {v_pk_l, v_pk_r}, {pk_mixl, pk_mixr}, {pk_fm, pk_pcm}, n_mix_nz, {last_ym_a, last_ym_d, last_oki, z_lat0}, {n_keyon, n_irq}, {n_latrd, n_latchg}, {n_ymwr, n_okiwr}, n_cmdfall, n_sdclk, {stat_seen[15:0], n_statchg}, {16'h0, 6'h0, cmd_hi_seen, cmd_lo_seen, dat_hi_seen, dat_lo_seen}, {24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
 `endif
 endmodule
