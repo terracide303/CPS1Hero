@@ -239,6 +239,16 @@ always @(posedge clk_lo) begin
 	if (mcu_osd_strobe) begin n_osd <= n_osd + 1'd1; if (mcu_start) c_osd <= mcu_data_out; end
 	if (mcu_sdc_strobe) begin n_sdc <= n_sdc + 1'd1; if (mcu_start) c_sdc <= mcu_data_out; end
 end
+// SD line diagnostics (card never leaves init in v8: card_stat=2, card_type=0): which init states were visited, SD clock edges, CMD falling edges, line levels seen
+reg [15:0] stat_seen = 16'h0001; reg [3:0] stat_d = 0; reg [15:0] n_statchg = 0; reg [31:0] n_sdclk = 0, n_cmdfall = 0; reg sdclk_d = 0, cmd_d = 1;
+reg cmd_lo_seen = 0, cmd_hi_seen = 0; reg [3:0] dat_lo_seen = 0, dat_hi_seen = 0;
+always @(posedge clk_lo) begin
+	stat_d <= dbg_cs; stat_seen[dbg_cs] <= 1'b1; if (stat_d != dbg_cs) n_statchg <= n_statchg + 1'd1;
+	sdclk_d <= sd_clk; if (sd_clk & ~sdclk_d) n_sdclk <= n_sdclk + 1'd1;
+	cmd_d <= sd_cmd; if (~sd_cmd & cmd_d) n_cmdfall <= n_cmdfall + 1'd1;
+	if (sd_cmd) cmd_hi_seen <= 1'b1; else cmd_lo_seen <= 1'b1;
+	dat_hi_seen <= dat_hi_seen | sd_dat; dat_lo_seen <= dat_lo_seen | ~sd_dat;
+end
 reg [31:0] n_rombytes = 0, last_size = 0; reg [15:0] n_sel = 0, n_acc = 0;
 always @(posedge clk_lo) begin
 	if (rom_selection_strobe) begin n_sel <= n_sel + 1'd1; last_size <= sd_img_size[31:0]; end
@@ -247,5 +257,5 @@ always @(posedge clk_lo) begin
 end
 wire [31:0] dbg_flags = {12'h0, d_hold, init, dwnld_busy, ioctl_downl, spi_csn, spi_irqn, spi_dir, pll_locked, vid_locked, sys_resetn, loaded, loading,
 	rom_accepted, rom_data_available, game_rst, rst_mem, LVBL, LHBL, VS, HS};
-jtag_dbg #(.W(32*23)) dbg (.data({{24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
+jtag_dbg #(.W(32*27)) dbg (.data({n_cmdfall, n_sdclk, {stat_seen[15:0], n_statchg}, {16'h0, 6'h0, cmd_hi_seen, cmd_lo_seen, dat_hi_seen, dat_lo_seen}, {24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
 endmodule
