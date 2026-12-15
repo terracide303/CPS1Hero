@@ -4,9 +4,12 @@
 // jtcps1_game_sdram.v of jtframe (hdl/inc/game_sdram.v template, jtcores 63c5164, GPL-3.0-or-later,
 // Copyright Jose Tejada Gomez). Clock plan: clk = SDRAM/video clock (80 MHz), clk_cpu = clk/2 (40 MHz).
 `ifndef CPS1_TAG_RAM
-`define CPS1_TAG_RAM 0
+`define CPS1_TAG_RAM 1
 `endif
-`ifdef CPS1_CLK96
+`ifdef CPS1_CLK72
+`define CPS1_CLKCPU_KHZ 36000
+`define CPS1_RFSH_N 4607
+`elsif CPS1_CLK96
 `define CPS1_CLKCPU_KHZ 48000
 `define CPS1_RFSH_N 6143
 `else

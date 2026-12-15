@@ -26,7 +26,9 @@ always @(posedge clk80) begin
 end
 
 // pixel clock enables: 8 MHz = clk80/10, pxl2 = 16 MHz = clk80/5 (pxl_cen coincides with every other pxl2_cen)
-`ifdef CPS1_CLK96
+`ifdef CPS1_CLK72
+localparam [3:0] PXL_DIV = 4'd8, PXL_MID = 4'd4;
+`elsif CPS1_CLK96
 localparam [3:0] PXL_DIV = 4'd11, PXL_MID = 4'd6;
 `else
 localparam [3:0] PXL_DIV = 4'd9,  PXL_MID = 4'd5;

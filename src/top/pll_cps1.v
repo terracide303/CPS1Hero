@@ -3,7 +3,14 @@
 //   VCO = 50/5*8*8 = 640 MHz, feedback from CLKOP (80 MHz)
 //   clk80 (CLKOP, /8): SDRAM controller + video engine + slots (jtcores "clk")
 //   clk40 (CLKOS, /16): 68000 / Z80 / sound domain (jtcores "clk48"); synchronous with clk80
-`ifdef CPS1_CLK96
+`ifdef CPS1_CLK72
+`define PLL_CLKI 25
+`define PLL_FB 36
+`define PLL_DIVP 8
+`define PLL_DIVS 16
+`define PLL_FP "72"
+`define PLL_FS "36"
+`elsif CPS1_CLK96
 `define PLL_CLKI 25
 `define PLL_FB 48
 `define PLL_DIVP 6
