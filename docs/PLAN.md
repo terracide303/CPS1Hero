@@ -141,3 +141,14 @@ design shrinks to a 20k-cell part. Risks, in order:
 2. **SDRAM latency/throughput under real load**: the 2x margin is a paper estimate; the Tang port (same raw bandwidth) still shows deadline overruns. Mitigation: count fetches per frame in simulation, add a gfx cache in spare BRAM if needed.
 3. **ROM data preparation and testing**: needs CPS1 ROM zips (none found on the work drive) and a game choice; Dennis must supply them. CPS1.5/QSound is a later step.
 4. Fx68k + Z80 + FM at 48 MHz: Neo Geo's equivalents passed at 54-62 MHz, low risk.
+
+## 9. Update 2026-12-15: estimate versus measurement
+- Full top (core + jtframe SDRAM + companion + HDMI + loader + JTAG probe) synthesises to LUT4 18.6k + 1.6k CCU2C (~21.8k cells, ~50% of the 44k), FF 13.5k, DP16KD 24 of 108, MULT18 5.
+  Phase-1 estimate was 24-27k cells and 30-45 BRAM: the real number is lower because VRAM lives in SDRAM and the ROM caches are small.
+- Memory strategy as proposed worked: everything in SDRAM through jtframe's slots; only caches/line buffers/palette in BRAM. SDRAM bandwidth was not the problem in simulation (Final Fight boots and renders).
+- Clocks: 96 MHz is not reachable (71-75 MHz); 80/40 MHz closes on some seeds (84.0 MHz best so far); 72/36 closes everywhere but breaks fx68k (phase enables must be >= 2 clocks apart; 5/18 gives 1.8),
+  so the ratio must be 80/40 (or the CPU enable reduced to 9 MHz on 72/36).
+- Verdict stays GO. What the simulation (Verilator, `sim/`) bought: four bugs found before any board test.
+- Reused unchanged: jtcps1_*, fx68k, jt51, jt6295, T80s, jtframe_sdram64/slots/dwnld/caches (upstream, patched only by tools/prep_ref.sh: fx68k initial block, 36/40 MHz cen constants,
+  lcache tag RAM in LUT RAM); from the Neo Geo repo: companion, sd_card (BRAM fix), rom_loader_sd, sysctrl (renamed), hid, hdmi + neo_video (new 864x524 mode), board LPF, jtag_dbg.
+- Written new: cps1_core.v (slot wrapper), pll_cps1/pll_vid27, cps1_ecp5_top, hdmi mode 201, cps1.xml, make_cps1.py (MRA interpreter), sim harness, build scripts.
