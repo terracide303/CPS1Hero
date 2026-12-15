@@ -58,7 +58,7 @@ always @(posedge clk48 or negedge resetn) begin
 				active <= 0; st <= S_DONE; pgap <= 0;
 			end else if (data_avail && gap == 0) begin
 				dat <= data; adr <= cnt[26:0]; wr_tog <= ~wr_tog; data_strobe <= 1;
-				cnt <= cnt + 1'd1; gap <= 6'd7;
+				cnt <= cnt + 1'd1; gap <= 6'd31;   // CPS1 port: 32 clk_lo per byte (was 8): jtframe_dwnld has only a one-byte pending buffer, faster bytes were lost (sim)
 			end else if (gap != 0) gap <= gap - 1'd1;
 		end
 		S_DONE: begin pgap <= pgap + 1'd1; if (&pgap) st <= S_IDLE; end

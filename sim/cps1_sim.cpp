@@ -41,7 +41,7 @@ static void save_frame(int w, int h) {
     fclose(f);
 }
 
-static unsigned last_seen=0; static int pr_ok=0, ram_log=0; static unsigned pr_addr=0; static std::map<unsigned,unsigned> hist; static int hist_on=0;
+static const std::vector<uint8_t>* g_rom=nullptr; static uint64_t rom_chk=0, rom_bad=0; static unsigned ring[64]; static int ringp=0; static unsigned last_seen=0; static unsigned last_seen2=0; static int vec_log=0; static int pr_ok=0, ram_log=0; static unsigned pr_addr=0; static std::map<unsigned,unsigned> hist; static int hist_on=0;
 static uint64_t c_act=0,c_rd=0,c_wr=0,c_ref=0;
 static void sdram_tick() {
     SDRAMPins p;
@@ -85,6 +85,8 @@ static void step_cycle(int half) {
     }
     { int m=top->dbg_main_cs, r=top->dbg_ram_cs, sc=top->dbg_scr_cs, sn=top->dbg_snd_cs, k=top->dbg_main_ok;
       if(hist_on && m && (!pm || (unsigned)top->dbg_main_addr!=last_seen)) hist[top->dbg_main_addr<<1]++; if(m) last_seen=top->dbg_main_addr;
+      if(m && k && g_rom){ unsigned a=(unsigned)top->dbg_main_addr<<1; if(a<0x100000){ unsigned exp=((*g_rom)[64+a+1]<<8)|(*g_rom)[64+a]; rom_chk++; if(top->dbg_main_data!=exp){ rom_bad++; if(rom_bad<=12) fprintf(stderr,"ROM MISMATCH addr %06x got %04x expected %04x (frame %d)\n", a, top->dbg_main_data, exp, frames);} } }
+      if(m && (unsigned)top->dbg_main_addr!=last_seen2){ last_seen2=top->dbg_main_addr; ring[ringp++&63]=top->dbg_main_addr<<1; if((top->dbg_main_addr<<1)<0x400 && frames>30 && vec_log<6){ vec_log++; fprintf(stderr,"VECTOR-AREA read addr %06x at frame %d; last addresses:", top->dbg_main_addr<<1, frames); for(int k=40;k>0;k--) fprintf(stderr," %x", ring[(ringp-k)&63]); fprintf(stderr,"\n"); } }
       if(m&&!pm){ if(n_main<40) fprintf(stderr,"main req %llu addr %06x at cyc %llu\n",(unsigned long long)n_main,(unsigned)top->dbg_main_addr<<1,(unsigned long long)cyc); n_main++; last_main=top->dbg_main_addr; if(last_main>maxmain)maxmain=last_main;} if(r&&!pr)n_ram++; if(sc&&!ps)n_scr++; if(sn&&!pn)n_snd++; if(k&&!pk)n_mok++; pm=m;pr=r;ps=sc;pn=sn;pk=k; }
     if(hist_on && top->dbg_ram_cs && (top->dbg_ram_ok||top->dbg_ram_we) && (!pr_ok||top->dbg_ram_addr!=pr_addr) && ram_log<60){ ram_log++; fprintf(stderr,"RAM %s addr %05x din %04x dsn %d data %04x ok %d\n", top->dbg_ram_we?"WR":"RD", (unsigned)top->dbg_ram_addr<<1, top->dbg_ram_din, top->dbg_ram_dsn, top->dbg_ram_data, top->dbg_ram_ok); }
     pr_ok = top->dbg_ram_cs&&(top->dbg_ram_ok||top->dbg_ram_we); pr_addr = top->dbg_ram_addr;
@@ -101,6 +103,7 @@ int main(int argc, char **argv) {
     FILE *rf = fopen(argv[1], "rb"); if(!rf) { perror("container"); return 1; }
     std::vector<uint8_t> rom; { uint8_t b[65536]; size_t n; while((n=fread(b,1,sizeof b,rf))>0) rom.insert(rom.end(), b, b+n); fclose(rf); }
     int want_frames = atoi(argv[2]); outdir = argv[3]; if(argc>4) dump_every = atoi(argv[4]);
+    g_rom = &rom;
     top = new Vcps1_core; model = new SDRAMModel(9, false);
     top->rst = 1; top->game_rst = 1; top->cab_1p = 0xf; top->coin = 0xf; top->joystick1 = 0x3ff; top->joystick2 = 0x3ff;
     top->service = 1; top->dip_pause = 1; top->dip_test = 1; top->dipsw = 0x009ff4ff;
@@ -113,13 +116,15 @@ int main(int argc, char **argv) {
     fprintf(stderr, "sdram init done after %d clk36 cycles\n", guard);
     for(int i=0;i<200;i++) step_clk36();
     // download
+    int load_gap = getenv("LOAD_GAP") ? atoi(getenv("LOAD_GAP")) : 32;
+    fprintf(stderr, "download pacing: %d clk_cpu cycles per byte\n", load_gap);
     top->ioctl_rom = 1;
     for(int i=0;i<20;i++) step_clk36();
     for(size_t i=0;i<rom.size();i++) {
         top->ioctl_addr = i; top->ioctl_dout = rom[i]; top->ioctl_wr = 1;
         step_clk36();
         top->ioctl_wr = 0;
-        for(int k=0;k<7;k++) step_clk36();        // 8 clk36 per byte, as rom_loader_sd
+        for(int k=0;k<load_gap-1;k++) step_clk36();        // load_gap clk_cpu cycles per byte (rom_loader_sd: gap+1)
         if( (i & 0x3ffff)==0 ) fprintf(stderr, "download %zu/%zu\n", i, rom.size());
     }
     for(int i=0;i<2000;i++) step_clk36();
@@ -130,6 +135,7 @@ int main(int argc, char **argv) {
       unsigned s1=(rom[0]|rom[1]<<8)<<10, s2=(rom[2]|rom[3]<<8)<<10, s3=(rom[4]|rom[5]<<8)<<10;
       fprintf(stderr,"regions snd %x oki %x gfx %x\n", s1,s2,s3);
       struct {const char*n;int bank;size_t w0;size_t off;} t[]={{"main",0,0,64},{"snd",0,0x380000,64+s1},{"oki",1,0,64+s2},{"gfx",3,0,64+s3}};
+      { size_t nbad=0; for(size_t k=0;k<0x80000;k++){ unsigned w=model->read_word(0,k); unsigned e=rdle(64+2*k); if(w!=e){ if(nbad<10) fprintf(stderr,"SDRAM main mismatch byte addr %06zx got %04x expected %04x\n",2*k,w,e); nbad++; } } fprintf(stderr,"main region full compare: %zu bad words\n",nbad); }
       for(auto&x:t){ int bad_be=0,bad_le=0; for(int k=0;k<64;k++){ unsigned w=model->read_word(x.bank,x.w0+k); if(w!=rd16(x.off+2*k))bad_be++; if(w!=rdle(x.off+2*k))bad_le++; }
         fprintf(stderr,"%s: first words", x.n); for(int k=0;k<4;k++) fprintf(stderr," %04x", model->read_word(x.bank,x.w0+k)); fprintf(stderr," | container"); for(int k=0;k<4;k++) fprintf(stderr," %04x", rd16(x.off+2*k)); fprintf(stderr," mismatch_be %d mismatch_swapped %d\n", bad_be,bad_le); }
     }
@@ -139,6 +145,7 @@ int main(int argc, char **argv) {
     frames = 0; maxx = 0;
     uint64_t t0 = cyc;
     while( frames < want_frames && (cyc - t0) < 72000000ULL*60 ) step_clk36();
+    fprintf(stderr, "ROM reads checked %llu bad %llu\n",(unsigned long long)rom_chk,(unsigned long long)rom_bad);
     fprintf(stderr, "ran %d frames in %llu clk72 cycles\n", frames, (unsigned long long)(cyc-t0));
     { std::string wn = outdir + "/audio.wav"; FILE *f = fopen(wn.c_str(), "wb"); if(f){ uint32_t n = wav.size()*2, r=48000, br=48000*4; uint16_t ch=2, bps=16, ba=4, fmt=1; uint32_t cs=16, tot=36+n;
         fwrite("RIFF",1,4,f); fwrite(&tot,4,1,f); fwrite("WAVEfmt ",1,8,f); fwrite(&cs,4,1,f); fwrite(&fmt,2,1,f); fwrite(&ch,2,1,f); fwrite(&r,4,1,f); fwrite(&br,4,1,f); fwrite(&ba,2,1,f); fwrite(&bps,2,1,f); fwrite("data",1,4,f); fwrite(&n,4,1,f); fwrite(wav.data(),2,wav.size(),f); fclose(f);
