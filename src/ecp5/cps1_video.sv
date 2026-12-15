@@ -77,18 +77,23 @@ localparam [63:0] AINC64 = (64'd48000 << 32) / 64'd27000000;
 localparam [31:0] AINC = AINC64[31:0];
 reg [31:0] aacc = 0;
 reg clk_audio = 0, aclk_tick = 0;
-reg [15:0] l_s1, l_s2, r_s1, r_s2;
+reg [15:0] l_s1, l_s2, l_s3, r_s1, r_s2, r_s3, l_ok = 0, r_ok = 0;
 reg [15:0] aw [1:0];
 always @(posedge clk_pix) begin
 	aacc <= aacc + AINC;
 	clk_audio <= aacc[31];
 	aclk_tick <= (clk_audio != aacc[31]);
-	l_s1 <= ch_left; l_s2 <= l_s1; r_s1 <= ch_right; r_s2 <= r_s1;
-	if (aclk_tick) begin aw[0] <= l_s2; aw[1] <= r_s2;
+	l_s1 <= ch_left; l_s2 <= l_s1; l_s3 <= l_s2; r_s1 <= ch_right; r_s2 <= r_s1; r_s3 <= r_s2;
+	// ch_left/right come from the 40 MHz core domain without synchronisation: a multi-bit value that changes exactly
+	// when it is sampled is read torn (e.g. -1 -> 0 gives 0x7fff or 0x8000, heard as a click). A torn sample is
+	// seen for one clk_pix only, so accept a value only when two consecutive samples agree.
+	if (l_s2 == l_s3) l_ok <= l_s3;
+	if (r_s2 == r_s3) r_ok <= r_s3;
+	if (aclk_tick) begin aw[0] <= l_ok; aw[1] <= r_ok;
 		dbg_aticks <= dbg_aticks + 1'd1;
-		if ({l_s2, r_s2} != 32'd0) dbg_aw_nz <= dbg_aw_nz + 1'd1;
-		if ((l_s2[15] ? -l_s2 : l_s2) > dbg_aw_pk_l) dbg_aw_pk_l <= l_s2[15] ? -l_s2 : l_s2;
-		if ((r_s2[15] ? -r_s2 : r_s2) > dbg_aw_pk_r) dbg_aw_pk_r <= r_s2[15] ? -r_s2 : r_s2;
+		if ({l_ok, r_ok} != 32'd0) dbg_aw_nz <= dbg_aw_nz + 1'd1;
+		if ((l_ok[15] ? -l_ok : l_ok) > dbg_aw_pk_l) dbg_aw_pk_l <= l_ok[15] ? -l_ok : l_ok;
+		if ((r_ok[15] ? -r_ok : r_ok) > dbg_aw_pk_r) dbg_aw_pk_r <= r_ok[15] ? -r_ok : r_ok;
 	end
 end
 
