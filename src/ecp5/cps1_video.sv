@@ -9,7 +9,12 @@ module cps1_video (
 	input         clk_pix, clk_x5, rst_n,
 	input         clk48, rst48, osd_strobe, osd_start,
 	input   [7:0] osd_data,
-	output  [3:0] gpdi_dp
+	output  [3:0] gpdi_dp,
+	// diagnostics (JTAG probe)
+	output reg [31:0] dbg_nz_last = 0,      // visible pixels with non-zero RGB written in the last complete frame
+	output reg [23:0] dbg_rgb_or = 0,       // sticky OR of the visible core RGB
+	output reg [17:0] dbg_q_or = 0,         // sticky OR of the line-buffer read data while showing the game
+	output reg [15:0] dbg_vstarts = 0       // frame starts seen by the HDMI side
 );
 // ---------------- write side (clk_core) ----------------
 reg [17:0] lbuf [0:1023];   // two banks of 512 pixels (6 bits per colour)
@@ -17,8 +22,11 @@ reg        wbank = 0;
 reg  [8:0] wx = 0;
 reg        hb_d = 1, vb_d = 1;
 reg        vstart_tgl = 0;
+reg [31:0] nz_cnt = 0;
 always @(posedge clk_core) begin
 	if (ce_pix) begin
+		if (!HBlank && !VBlank && (|{R,G,B})) begin nz_cnt <= nz_cnt + 1'd1; dbg_rgb_or <= dbg_rgb_or | {R,G,B}; end
+		if (!VBlank && vb_d) begin dbg_nz_last <= nz_cnt; nz_cnt <= 0; end
 		hb_d <= HBlank; vb_d <= VBlank;
 		if (!HBlank && !VBlank) begin
 			lbuf[{wbank, wx}] <= {R[7:2], G[7:2], B[7:2]};
@@ -41,6 +49,7 @@ end
 reg [2:0] vs_sync = 0;
 always @(posedge clk_pix) vs_sync <= {vs_sync[1:0], vstart_tgl};
 wire vstart = vs_sync[2] ^ vs_sync[1];
+always @(posedge clk_pix) if (vstart) dbg_vstarts <= dbg_vstarts + 1'd1;
 
 // hdmi_neo counters: cx/cy = pixel being generated now. vstart restarts them so that
 // source frame start == cy 526 (2 lines before active, line-buffer delay)
@@ -54,6 +63,7 @@ wire [9:0] nx = last_x ? 10'd0 : cx + 1'd1;
 wire [9:0] ny = last_x ? ((cy == 10'd523) ? 10'd0 : cy + 1'd1) : cy;
 reg [17:0] q;
 always @(posedge clk_pix) q <= lbuf[{ny[1], nx[9:1]}];
+always @(posedge clk_pix) if (!test_s[1] && act) dbg_q_or <= dbg_q_or | q;
 wire act = cy < 10'd448 && cx < 10'd768;
 wire [2:0] bar = cx[9:0] / 10'd96;
 wire [23:0] bars = {{8{bar[2]}}, {8{bar[1]}}, {8{bar[0]}}} ^ ((cy[5]) ? 24'h0 : 24'h0);

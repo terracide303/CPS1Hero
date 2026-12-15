@@ -196,13 +196,15 @@ cps1_core core(
 	.sdram_ncs(O_sdram_cs_n), .sdram_cke(O_sdram_cke));
 assign O_sdram_dqm = {sd_udqm, sd_ldqm};
 
+wire [31:0] v_nz_last; wire [23:0] v_rgb_or; wire [17:0] v_q_or; wire [15:0] v_vstarts;
 // ---------------- video out ----------------
 wire clk_pix, clk_x5, vid_locked;
 pll_vid27 pllv(.clkin(clk), .clkx5(clk_x5), .clkpix(clk_pix), .locked(vid_locked));
 cps1_video video(.clk_core(clk_hi), .test(!loaded), .ce_pix(pxl_cen), .ch_left(snd_l), .ch_right(snd_r), .R(R), .G(G), .B(B),
 	.HBlank(~LHBL), .VBlank(~LVBL),
 	.clk_pix(clk_pix), .clk_x5(clk_x5), .rst_n(vid_locked), .clk48(clk_lo), .rst48(rst_lo),
-	.osd_strobe(mcu_osd_strobe), .osd_start(mcu_start), .osd_data(mcu_data_out), .gpdi_dp(gpdi_dp));
+	.osd_strobe(mcu_osd_strobe), .osd_start(mcu_start), .osd_data(mcu_data_out), .gpdi_dp(gpdi_dp),
+	.dbg_nz_last(v_nz_last), .dbg_rgb_or(v_rgb_or), .dbg_q_or(v_q_or), .dbg_vstarts(v_vstarts));
 
 // ---------------- status + JTAG debug probe (ER1) ----------------
 assign leds = {HS, VS, game_rst, loaded, loading};
@@ -260,6 +262,22 @@ always @(posedge clk_lo) begin
 	if (sdcmd_i) cmd_hi_seen <= 1'b1; else cmd_lo_seen <= 1'b1;
 	dat_hi_seen <= dat_hi_seen | sddat_i; dat_lo_seen <= dat_lo_seen | ~sddat_i;
 end
+// CPU trace: last 16 distinct main-ROM word addresses (ring) and the first 8 after the game starts; RAM write statistics
+reg [20:0] ring [0:15]; reg [3:0] ringp = 0; reg [20:0] first8 [0:7]; reg [3:0] firstn = 0; reg [20:0] ra_prev = 21'h1fffff; reg gr_d = 1;
+reg [15:0] n_vram_wr = 0, n_wram_wr = 0, n_oth_wr = 0; reg [19:0] last_wr_addr = 0; reg [15:0] last_wr_data = 0; reg [1:0] last_wr_dsn = 0; reg we_d = 0;
+always @(posedge clk_hi) begin
+	gr_d <= game_rst;
+	if (game_rst) begin firstn <= 0; ra_prev <= 21'h1fffff; end
+	else if (d_main_cs && d_main_addr != ra_prev) begin
+		ra_prev <= d_main_addr; ring[ringp] <= d_main_addr; ringp <= ringp + 1'd1;
+		if (firstn < 8) begin first8[firstn[2:0]] <= d_main_addr; firstn <= firstn + 1'd1; end
+	end
+	we_d <= d_ram_we_u & d_ram_cs;
+	if ((d_ram_we_u & d_ram_cs) & ~we_d) begin
+		last_wr_addr <= d_ram_addr_u[20:1]; last_wr_data <= d_ram_din_u; last_wr_dsn <= d_ram_dsn_u;
+		if (d_ram_addr_u[20:19] == 2'b00) n_vram_wr <= n_vram_wr + 1'd1; else if (d_ram_addr_u[19]) n_wram_wr <= n_wram_wr + 1'd1; else n_oth_wr <= n_oth_wr + 1'd1;
+	end
+end
 reg [31:0] n_rombytes = 0, last_size = 0; reg [15:0] n_sel = 0, n_acc = 0;
 always @(posedge clk_lo) begin
 	if (rom_selection_strobe) begin n_sel <= n_sel + 1'd1; last_size <= sd_img_size[31:0]; end
@@ -268,5 +286,8 @@ always @(posedge clk_lo) begin
 end
 wire [31:0] dbg_flags = {12'h0, d_hold, init, dwnld_busy, ioctl_downl, spi_csn, spi_irqn, spi_dir, pll_locked, vid_locked, sys_resetn, loaded, loading,
 	rom_accepted, rom_data_available, game_rst, rst_mem, LVBL, LHBL, VS, HS};
-jtag_dbg #(.W(32*27)) dbg (.data({n_cmdfall, n_sdclk, {stat_seen[15:0], n_statchg}, {16'h0, 6'h0, cmd_hi_seen, cmd_lo_seen, dat_hi_seen, dat_lo_seen}, {24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
+jtag_dbg #(.W(32*60)) dbg (.data({{16'h0, v_vstarts}, {14'h0, v_q_or}, {8'h0, v_rgb_or}, v_nz_last, {n_oth_wr, n_wram_wr}, {n_vram_wr, 16'h0}, {last_wr_dsn, 12'h0, last_wr_addr[17:0]}, {16'h0, last_wr_data},
+	{11'h0, ring[0]}, {11'h0, ring[1]}, {11'h0, ring[2]}, {11'h0, ring[3]}, {11'h0, ring[4]}, {11'h0, ring[5]}, {11'h0, ring[6]}, {11'h0, ring[7]},
+	{11'h0, ring[8]}, {11'h0, ring[9]}, {11'h0, ring[10]}, {11'h0, ring[11]}, {11'h0, ring[12]}, {11'h0, ring[13]}, {11'h0, ring[14]}, {11'h0, ring[15]}, {28'h0, ringp},
+	{11'h0, first8[0]}, {11'h0, first8[1]}, {11'h0, first8[2]}, {11'h0, first8[3]}, {11'h0, first8[4]}, {11'h0, first8[5]}, {11'h0, first8[6]}, {11'h0, first8[7]}, n_cmdfall, n_sdclk, {stat_seen[15:0], n_statchg}, {16'h0, 6'h0, cmd_hi_seen, cmd_lo_seen, dat_hi_seen, dat_lo_seen}, {24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
 endmodule
