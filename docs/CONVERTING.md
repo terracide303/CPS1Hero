@@ -5,11 +5,16 @@ The MRA files are small text files without game data; get them from https://gith
 
 ## Convert
 ```
-python3 tools/make_cps1.py --mra ~/cps1-mra --out ~/cps1-games  ~/roms/ffight.zip
+python3 tools/make_cps1.py --mra ~/cps1-mra --romdir ~/roms --out ~/cps1-games  ffight captcomm kod 1941
+python3 tools/make_cps1.py --mra ~/cps1-mra --romdir ~/roms --out ~/cps1-games  --all      # every zip in ~/roms
+python3 tools/make_cps1.py --mra ~/cps1-mra --romdir ~/roms --suggest --all          # table: zip name -> MRA, coverage, no conversion
 ```
-* The zip name must be the MAME set name (`ffight.zip`); the tool picks the MRA whose `<setname>` equals it.
+`--romdir` indexes every zip of a folder by CRC, so a clone set finds the files it shares with its parent (and with any other set) without `--parent`.
+The MRA is chosen by ROM CRC, not by name: old MAME set names (MAME 0.13x: `captcomm`, `kod`, `1941`, `pang3` ...) do not mean the same dump as the same name today, so the table shows e.g. `captcomm -> captcommr1`. `--alias OLD=NEW` forces an MRA setname. A zip that no MRA is built from (bootlegs, hacks, `sf2m1`...) or whose files are partly absent is reported with the missing file names and CRCs (`FAILED ...`); `--allow-crc-mismatch` uses same-named files with another CRC (another dump), the game may not run.
+QSound games (`dino`, `punisher`, `wof`...) are reported as not supported.
+* The zip name does not have to match an MRA name (see above). Output file name = zip name + `.cps1`.
 * `--out` is a folder OUTSIDE this git repository (the tool refuses to write inside any git work tree: the result contains the game).
-* Clone sets need their parent zip as well, for example `--parent sf2.zip` when you convert `sf2ua.zip` (files are looked up by CRC in the game zip first, then in the parents).
+* Without `--romdir` a clone set needs its parent zip: `--parent sf2.zip` (repeatable).
 * Several zips at once: `... --out ~/cps1-games a.zip b.zip` (the same `--parent`s apply to all).
 * `python3 tools/make_cps1.py --list ~/cps1-mra` shows the MRA set and whether each game is supported.
 
