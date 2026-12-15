@@ -11,7 +11,7 @@ DEFS="-DCPS1 -DJTFRAME_MEMGEN -DJTFRAME_CLK48 -DJTFRAME_PXLCLK=8 -DJTFRAME_COLOR
  -DJTFRAME_BA0_AUTOPRECH=1 -DJTFRAME_BA0_LEN=64 -DJTFRAME_BA2_LEN=64 -DJTFRAME_BA3_LEN=64 -DROMCACHE -DCPS_OBJ_LATCH=1
  ${CLKDEFS:--DJTFRAME_MCLK=36000000 -DCPS1_CLK72 -DCPS1_CLKCPU36} $EXTRADEFS -DJTFRAME_DEBUG_VPOS=4 -DJTFRAME_RATE=59.64 -DJTFRAME_SDRAM_LARGE=0 -DVERILATOR"
 FILES="$R/src/core/cps1_core.v $R/src/core/jtcps1_header.v $R/src/core/cps1_tagram.v $REF/patched/jtframe_romrq_lcache.v
- $(ls $H/*.v | grep -v -E 'gfx_map.v|jtcps1_main.v|jtcps1_header' | tr '\n' ' ') $REF/patched/jtcps1_main.v
+ $(ls $H/*.v | grep -v -E 'gfx_map.v|jtcps1_main.v|jtcps1_pal.v|jtcps1_header' | tr '\n' ' ') $REF/patched/jtcps1_main.v $REF/patched/jtcps1_pal.v
  $REF/patched/fx68k.sv $REF/patched/fx68kAlu.sv $REF/patched/uaddrPla.sv
  $(cat $R/tools/est/ip_files.txt | sed "s|/tmp/ext2tmp/cps1|$R|" | tr '\n' ' ')
  $(cat $R/tools/est/jtframe_files.txt | sed "s|/tmp/ext2tmp/cps1|$R|" | tr '\n' ' ')

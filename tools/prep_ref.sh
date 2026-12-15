@@ -25,6 +25,11 @@ m=m.replace("assign cen_num = turbo ? 4'd1 : 4'd5;\nassign cen_den = turbo ? 5'd
 "`ifdef CPS1_CLKCPU36\n// 36 MHz clk48 domain: 10 MHz = 5/18, turbo 12 MHz = 6/18\nassign cen_num = turbo ? 4'd6 : 4'd5;\nassign cen_den = 5'd18;\n`elsif CPS1_CLKCPU40\n// 40 MHz clk48 domain: 10 MHz = 6/24, turbo 12 MHz = 6/20\nassign cen_num = 4'd6;\nassign cen_den = turbo ? 5'd20 : 5'd24;\n`else\nassign cen_num = turbo ? 4'd1 : 4'd5;\nassign cen_den = turbo ? 5'd4 : 5'd24;\n`endif")
 m=m.replace("jtframe_68kdtack_cen #(.MFREQ(48000))","jtframe_68kdtack_cen #(.MFREQ(`ifdef CPS1_CLKCPU36 36000 `elsif CPS1_CLKCPU40 40000 `else 48000 `endif))")
 open(P+'/jtcps1_main.v','w').write(m)
+# jtcps1_pal: register the palette RAM output (block RAM clk-to-q is 5.8 ns in nextpnr and fed the brightness LUT: it was the clk_hi critical path)
+pl=open(R+'/jtcores/cores/cps1/hdl/jtcps1_pal.v').read()
+assert "assign raw_br   = pal_raw[15:12]; // r" in pl
+pl=pl.replace("assign raw_br   = pal_raw[15:12]; // r\nassign raw_r    = pal_raw[11: 8]; // br\nassign raw_g    = pal_raw[ 7: 4]; // b\nassign raw_b    = pal_raw[ 3: 0]; // g","reg [15:0] pal_raw_r; always @(posedge clk) pal_raw_r <= pal_raw;   // CPS1 port: one extra register (lut_k scheduling has the slack)\nassign raw_br   = pal_raw_r[15:12]; // r\nassign raw_r    = pal_raw_r[11: 8]; // br\nassign raw_g    = pal_raw_r[ 7: 4]; // b\nassign raw_b    = pal_raw_r[ 3: 0]; // g")
+open(P+'/jtcps1_pal.v','w').write(pl)
 # lcache: tag RAM in LUT RAM (cps1_tagram) so that TAG_RAM=1 can be used without the BRAM clk-to-q
 l=open(R+'/jtcores/modules/jtframe/hdl/sdram/jtframe_romrq_lcache.v').read()
 assert "jtframe_dual_ram #(\n            .DW( SDRAMW-CACHE_AW+1 )" in l

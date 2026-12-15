@@ -12,7 +12,7 @@ DEFS="-D SYNTHESIS -D CPS1 -D JTFRAME_MEMGEN -D JTFRAME_CLK48 -D JTFRAME_PXLCLK=
  -D JTFRAME_BA0_AUTOPRECH=1 -D JTFRAME_BA0_LEN=64 -D JTFRAME_BA2_LEN=64 -D JTFRAME_BA3_LEN=64 -D ROMCACHE -D CPS_OBJ_LATCH=1
  -D JTFRAME_MCLK=${MCLK:-40000000} ${CLKDEF:--D CPS1_CLKCPU40} -D JTFRAME_DEBUG_VPOS=4 -D JTFRAME_RATE=59.64 -D JTFRAME_SDRAM_LARGE=0"
 FILES="$R/src/core/cps1_core.v $R/src/core/jtcps1_header.v $R/src/core/cps1_tagram.v $REF/patched/jtframe_romrq_lcache.v $R/src/top/prim_stubs.v $R/src/top/pll_cps1.v $R/src/top/cps1_fmax_top.v
- $(ls $H/*.v | grep -v -E 'gfx_map.v|jtcps1_main.v|jtcps1_header' | tr '\n' ' ') $REF/patched/jtcps1_main.v
+ $(ls $H/*.v | grep -v -E 'gfx_map.v|jtcps1_main.v|jtcps1_pal.v|jtcps1_header' | tr '\n' ' ') $REF/patched/jtcps1_main.v $REF/patched/jtcps1_pal.v
  $REF/patched/fx68k.sv $REF/patched/fx68kAlu.sv $REF/patched/uaddrPla.sv
  $(cat $R/tools/est/ip_files.txt | sed "s|/tmp/ext2tmp/cps1|$R|" | tr '\n' ' ')
  $(cat $R/tools/est/jtframe_files.txt | sed "s|/tmp/ext2tmp/cps1|$R|" | tr '\n' ' ')
