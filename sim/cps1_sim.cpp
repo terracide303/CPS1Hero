@@ -41,7 +41,7 @@ static void save_frame(int w, int h) {
     fclose(f);
 }
 
-static const std::vector<uint8_t>* g_rom=nullptr; static uint64_t rom_chk=0, rom_bad=0; static unsigned ring[64]; static int ringp=0; static unsigned last_seen=0; static unsigned last_seen2=0; static int vec_log=0; static int pr_ok=0, ram_log=0; static unsigned pr_addr=0; static std::map<unsigned,unsigned> hist; static int hist_on=0;
+static const std::vector<uint8_t>* g_rom=nullptr; static uint64_t rom_chk=0, rom_bad=0; static unsigned pv_main[4]={0,0,0,0}, pv_snd[4]={0,0,0,0}, pv_obj=0; static unsigned ring[64]; static int ringp=0; static unsigned last_seen=0; static unsigned last_seen2=0; static int vec_log=0; static int pr_ok=0, ram_log=0; static unsigned pr_addr=0; static std::map<unsigned,unsigned> hist; static int hist_on=0;
 static uint64_t c_act=0,c_rd=0,c_wr=0,c_ref=0;
 static void sdram_tick() {
     SDRAMPins p;
@@ -85,6 +85,7 @@ static void step_cycle(int half) {
     }
     { int m=top->dbg_main_cs, r=top->dbg_ram_cs, sc=top->dbg_scr_cs, sn=top->dbg_snd_cs, k=top->dbg_main_ok;
       if(hist_on && m && (!pm || (unsigned)top->dbg_main_addr!=last_seen)) hist[top->dbg_main_addr<<1]++; if(m) last_seen=top->dbg_main_addr;
+      { unsigned ma=top->dbg_main_addr; if(m&&k&&ma<4) pv_main[ma]=top->dbg_main_data; if(top->dbg_snd_ok && top->dbg_snd_addr<4) pv_snd[top->dbg_snd_addr]=top->dbg_snd_data; if(top->dbg_obj_ok) pv_obj=top->dbg_obj_data; }
       if(m && k && g_rom){ unsigned a=(unsigned)top->dbg_main_addr<<1; if(a<0x100000){ unsigned exp=((*g_rom)[64+a+1]<<8)|(*g_rom)[64+a]; rom_chk++; if(top->dbg_main_data!=exp){ rom_bad++; if(rom_bad<=12) fprintf(stderr,"ROM MISMATCH addr %06x got %04x expected %04x (frame %d)\n", a, top->dbg_main_data, exp, frames);} } }
       if(m && (unsigned)top->dbg_main_addr!=last_seen2){ last_seen2=top->dbg_main_addr; ring[ringp++&63]=top->dbg_main_addr<<1; if((top->dbg_main_addr<<1)<0x400 && frames>30 && vec_log<6){ vec_log++; fprintf(stderr,"VECTOR-AREA read addr %06x at frame %d; last addresses:", top->dbg_main_addr<<1, frames); for(int k=40;k>0;k--) fprintf(stderr," %x", ring[(ringp-k)&63]); fprintf(stderr,"\n"); } }
       if(m&&!pm){ if(n_main<40) fprintf(stderr,"main req %llu addr %06x at cyc %llu\n",(unsigned long long)n_main,(unsigned)top->dbg_main_addr<<1,(unsigned long long)cyc); n_main++; last_main=top->dbg_main_addr; if(last_main>maxmain)maxmain=last_main;} if(r&&!pr)n_ram++; if(sc&&!ps)n_scr++; if(sn&&!pn)n_snd++; if(k&&!pk)n_mok++; pm=m;pr=r;ps=sc;pn=sn;pk=k; }
@@ -145,6 +146,7 @@ int main(int argc, char **argv) {
     frames = 0; maxx = 0;
     uint64_t t0 = cyc;
     while( frames < want_frames && (cyc - t0) < 72000000ULL*60 ) step_clk36();
+    fprintf(stderr, "PROBE main words %04x %04x %04x %04x | Z80 bytes %02x %02x %02x %02x | obj %08x\n", pv_main[0],pv_main[1],pv_main[2],pv_main[3],pv_snd[0],pv_snd[1],pv_snd[2],pv_snd[3],pv_obj);
     fprintf(stderr, "ROM reads checked %llu bad %llu\n",(unsigned long long)rom_chk,(unsigned long long)rom_bad);
     fprintf(stderr, "ran %d frames in %llu clk72 cycles\n", frames, (unsigned long long)(cyc-t0));
     { std::string wn = outdir + "/audio.wav"; FILE *f = fopen(wn.c_str(), "wb"); if(f){ uint32_t n = wav.size()*2, r=48000, br=48000*4; uint16_t ch=2, bps=16, ba=4, fmt=1; uint32_t cs=16, tot=36+n;
