@@ -14,6 +14,7 @@
     output dbg_fm_wr, dbg_fm_a0, dbg_oki_wr, dbg_latch_rd, dbg_int_n,
     output [7:0] dbg_z80_dout, dbg_lat0, dbg_lat1,
     output dbg_m1_n, dbg_z80_rst, dbg_rom_wait, output [15:0] dbg_z80_a, output [7:0] dbg_z80_din,
+    output dbg_rd_n, dbg_mreq_n, output [7:0] dbg_fm_dout, dbg_oki_dout,
     // Download / programming
     input   [21:0]  prog_addr,
     input   [ 7:0]  prog_data,

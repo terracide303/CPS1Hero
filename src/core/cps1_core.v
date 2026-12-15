@@ -51,6 +51,7 @@ module cps1_core #(parameter CLKCPU_KHZ=`CPS1_CLKCPU_KHZ)(
 `endif
     output dbg_fm_wr, dbg_fm_a0, dbg_oki_wr, dbg_latch_rd, dbg_int_n, output [7:0] dbg_z80_dout, dbg_lat0, dbg_lat1,
     output dbg_m1_n, dbg_z80_rst, dbg_rom_wait, output [15:0] dbg_z80_a, output [7:0] dbg_z80_din,
+    output dbg_rd_n, dbg_mreq_n, output [7:0] dbg_fm_dout, dbg_oki_dout, output dbg_cen_fm, dbg_cen_fm2, dbg_cen_oki,
     output signed [15:0] dbg_fm_l, dbg_fm_r, output signed [13:0] dbg_pcm,
     output [20:1] dbg_ram_addr, output dbg_ram_we, output dbg_ram_ok, output [15:0] dbg_ram_din, dbg_ram_data, output [1:0] dbg_ram_dsn, output [15:0] dbg_main_data,
     // SDRAM pins
@@ -77,15 +78,15 @@ localparam [22:0] RAM_OFFSET = 23'h20_0000,
 // ---------------- clock enables of the 40 MHz domain ----------------
 wire cen_fm, cen_fm2, cen_oki;
 wire [1:0] unused_cb;
-jtframe_frac_cen #(.W(2),.WC(14)) u_cenfm(
+jtframe_frac_cen #(.W(2),.WC(16)) u_cenfm(
     .rst(rst), .clk(clk_cpu),
-    .n(14'd3579), .m(14'(CLKCPU_KHZ)),      // 3.579 MHz (3.579545 within 0.01%)
+    .n(16'd3579), .m(16'(CLKCPU_KHZ)),      // 3.579 MHz (3.579545 within 0.01%)
     .cen({cen_fm2, cen_fm}), .cenb(unused_cb)
 );
 wire [1:0] oki2;
-jtframe_frac_cen #(.W(2),.WC(14)) u_cenoki(
+jtframe_frac_cen #(.W(2),.WC(16)) u_cenoki(
     .rst(rst), .clk(clk_cpu),
-    .n(14'd1000), .m(14'(CLKCPU_KHZ)),
+    .n(16'd1000), .m(16'(CLKCPU_KHZ)),
     .cen(oki2), .cenb()
 );
 assign cen_oki = oki2[0];
@@ -147,7 +148,7 @@ jtcps1_game u_game(
     .gfx_en     ( 4'hf      ),
     .debug_bus  ( 8'd0      ), .debug_view( debug_view ),
     .dbg_fm_wr(dbg_fm_wr), .dbg_fm_a0(dbg_fm_a0), .dbg_oki_wr(dbg_oki_wr), .dbg_latch_rd(dbg_latch_rd), .dbg_int_n(dbg_int_n), .dbg_z80_dout(dbg_z80_dout), .dbg_lat0(dbg_lat0), .dbg_lat1(dbg_lat1),
-    .dbg_m1_n(dbg_m1_n), .dbg_z80_rst(dbg_z80_rst), .dbg_rom_wait(dbg_rom_wait), .dbg_z80_a(dbg_z80_a), .dbg_z80_din(dbg_z80_din),
+    .dbg_m1_n(dbg_m1_n), .dbg_z80_rst(dbg_z80_rst), .dbg_rom_wait(dbg_rom_wait), .dbg_z80_a(dbg_z80_a), .dbg_z80_din(dbg_z80_din), .dbg_rd_n(dbg_rd_n), .dbg_mreq_n(dbg_mreq_n), .dbg_fm_dout(dbg_fm_dout), .dbg_oki_dout(dbg_oki_dout),
     .cen_fm     ( cen_fm    ), .cen_fm2( cen_fm2 ), .cen_oki( cen_oki ),
     .fm_l       ( fm_l      ), .fm_r( fm_r ), .pcm( pcm ), .pcm_rcen( pcm_rcen ),
     .prog_addr  ( raw_addr  ), .prog_data( raw_data[7:0] ), .prog_we( prog_we ), .prog_ba( prog_ba ),
@@ -173,6 +174,7 @@ wire signed [16:0] mix_r = {fm_r[15],fm_r} + {{2{pcm[13]}},pcm,1'b0};
 function signed [15:0] sat(input signed [16:0] v);
     sat = (v[16]!=v[15]) ? {v[16],{15{~v[16]}}} : v[15:0];
 endfunction
+assign dbg_cen_fm = cen_fm, dbg_cen_fm2 = cen_fm2, dbg_cen_oki = cen_oki;
 assign dbg_fm_l = fm_l, dbg_fm_r = fm_r, dbg_pcm = pcm;
 assign snd_l = sat(mix_l);
 assign snd_r = sat(mix_r);
