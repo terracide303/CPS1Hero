@@ -25,6 +25,7 @@ static std::string outdir;
 static int dump_every = 1;
 static uint64_t last_frame_cyc = 0;
 static int minx=9999,maxx=0;
+static uint64_t n_main=0,n_ram=0,n_scr=0,n_snd=0,n_mok=0; static int pm=0,pr=0,ps=0,pn=0,pk=0; static unsigned last_main=0; static unsigned maxmain=0;
 
 static void save_frame(int w, int h) {
     char name[512]; snprintf(name, sizeof name, "%s/frame_%04d.ppm", outdir.c_str(), frames);
@@ -34,10 +35,12 @@ static void save_frame(int w, int h) {
     fclose(f);
 }
 
+static uint64_t c_act=0,c_rd=0,c_wr=0,c_ref=0;
 static void sdram_tick() {
     SDRAMPins p;
     p.cke = top->sdram_cke; p.ncs = top->sdram_ncs; p.nras = top->sdram_nras; p.ncas = top->sdram_ncas; p.nwe = top->sdram_nwe;
     p.ba = top->sdram_ba; p.dqm = (top->sdram_dqmh<<1)|top->sdram_dqml; p.a = top->sdram_a; p.din = top->sdram_din;
+    if(!p.ncs){ if(!p.nras&&p.ncas&&p.nwe)c_act++; if(p.nras&&!p.ncas&&p.nwe)c_rd++; if(p.nras&&!p.ncas&&!p.nwe)c_wr++; if(!p.nras&&!p.ncas&&p.nwe)c_ref++; }
     auto o = model->tick(p, simtime_ps);
     top->sdram_dq = o.dq_drive ? o.dq : 0;
 }
@@ -61,9 +64,12 @@ static void step_cycle(int half) {
         if( lvbl_d && !top->LVBL ) {                           // frame done
             if( frames % dump_every == 0 ) save_frame(maxx+1, py);
             frames++; last_frame_cyc = cyc; maxx=0;
+            if( frames%5==0 ) fprintf(stderr, "frame %d: main reqs %llu ok %llu last addr %06x max %06x ram %llu scr %llu snd %llu hold=%d init=%d busy=%d sdram act %llu rd %llu wr %llu ref %llu\n", frames, (unsigned long long)n_main,(unsigned long long)n_mok, last_main<<1, maxmain<<1, (unsigned long long)n_ram,(unsigned long long)n_scr,(unsigned long long)n_snd, (int)top->dbg_hold_rst, (int)top->init, (int)top->dwnld_busy, (unsigned long long)c_act,(unsigned long long)c_rd,(unsigned long long)c_wr,(unsigned long long)c_ref);
         }
         lvbl_d = top->LVBL;
     }
+    { int m=top->dbg_main_cs, r=top->dbg_ram_cs, sc=top->dbg_scr_cs, sn=top->dbg_snd_cs, k=top->dbg_main_ok;
+      if(m&&!pm){ if(n_main<40) fprintf(stderr,"main req %llu addr %06x at cyc %llu\n",(unsigned long long)n_main,(unsigned)top->dbg_main_addr<<1,(unsigned long long)cyc); n_main++; last_main=top->dbg_main_addr; if(last_main>maxmain)maxmain=last_main;} if(r&&!pr)n_ram++; if(sc&&!ps)n_scr++; if(sn&&!pn)n_snd++; if(k&&!pk)n_mok++; pm=m;pr=r;ps=sc;pn=sn;pk=k; }
     top->clk = 0; top->eval(); simtime_ps += HALF_PS;
     sdram_tick();           // the chip sees the falling edge of the controller clock
     top->eval();
@@ -100,6 +106,15 @@ int main(int argc, char **argv) {
     }
     for(int i=0;i<2000;i++) step_clk36();
     top->ioctl_rom = 0;
+    { // compare SDRAM contents with the container: main (bank0 @0), audiocpu (bank0 @0x380000 words), oki (bank1 @0), gfx (bank3 @0)
+      auto rd16=[&](size_t off){ return (rom[off]<<8)|rom[off+1]; };
+      auto rdle=[&](size_t off){ return (rom[off+1]<<8)|rom[off]; };
+      unsigned s1=(rom[0]|rom[1]<<8)<<10, s2=(rom[2]|rom[3]<<8)<<10, s3=(rom[4]|rom[5]<<8)<<10;
+      fprintf(stderr,"regions snd %x oki %x gfx %x\n", s1,s2,s3);
+      struct {const char*n;int bank;size_t w0;size_t off;} t[]={{"main",0,0,64},{"snd",0,0x380000,64+s1},{"oki",1,0,64+s2},{"gfx",3,0,64+s3}};
+      for(auto&x:t){ int bad_be=0,bad_le=0; for(int k=0;k<64;k++){ unsigned w=model->read_word(x.bank,x.w0+k); if(w!=rd16(x.off+2*k))bad_be++; if(w!=rdle(x.off+2*k))bad_le++; }
+        fprintf(stderr,"%s: first words", x.n); for(int k=0;k<4;k++) fprintf(stderr," %04x", model->read_word(x.bank,x.w0+k)); fprintf(stderr," | container"); for(int k=0;k<4;k++) fprintf(stderr," %04x", rd16(x.off+2*k)); fprintf(stderr," mismatch_be %d mismatch_swapped %d\n", bad_be,bad_le); }
+    }
     for(int i=0;i<2000;i++) step_clk36();
     fprintf(stderr, "download done, busy=%d; releasing game reset\n", top->dwnld_busy);
     top->game_rst = 0;

@@ -159,7 +159,7 @@ wire LHBL, LVBL, HS, VS, init, dwnld_busy;
 wire signed [15:0] snd_l, snd_r;
 wire [7:0] ioctl_din;
 wire sd_ldqm, sd_udqm;
-wire d_main_cs, d_main_ok, d_ram_cs, d_scr_cs, d_snd_cs, d_pcm_cs, d_obj_ok, d_hold; wire [21:1] d_main_addr;
+wire d_main_cs, d_main_ok, d_ram_cs, d_scr_cs, d_snd_cs, d_pcm_cs, d_obj_ok, d_pcm_ok, d_ba_rdy, d_hold; wire [21:1] d_main_addr;
 cps1_core core(
 	.rst(rst_mem), .game_rst(game_rst), .clk(clk_hi), .clk_cpu(clk_lo), .pxl_cen(pxl_cen), .pxl2_cen(pxl2_cen),
 	.red(R), .green(G), .blue(B), .LHBL(LHBL), .LVBL(LVBL), .HS(HS), .VS(VS),
@@ -170,7 +170,7 @@ cps1_core core(
 	.ioctl_rom(ioctl_downl), .ioctl_addr(ioctl_addr[25:0]), .ioctl_dout(ioctl_dout), .ioctl_wr(ioctl_wr),
 	.ioctl_din(ioctl_din), .ioctl_ram(1'b0), .dwnld_busy(dwnld_busy), .init(init),
 	.dbg_main_cs(d_main_cs), .dbg_main_ok(d_main_ok), .dbg_ram_cs(d_ram_cs), .dbg_scr_cs(d_scr_cs), .dbg_snd_cs(d_snd_cs),
-	.dbg_pcm_cs(d_pcm_cs), .dbg_obj_ok(d_obj_ok), .dbg_hold_rst(d_hold), .dbg_main_addr(d_main_addr),
+	.dbg_pcm_cs(d_pcm_cs), .dbg_obj_ok(d_obj_ok), .dbg_pcm_ok(d_pcm_ok), .dbg_ba_rdy(d_ba_rdy), .dbg_hold_rst(d_hold), .dbg_main_addr(d_main_addr),
 	.sdram_dq(IO_sdram_dq), .sdram_a(O_sdram_addr), .sdram_dqml(sd_ldqm), .sdram_dqmh(sd_udqm),
 	.sdram_ba(O_sdram_ba), .sdram_nwe(O_sdram_wen_n), .sdram_ncas(O_sdram_cas_n), .sdram_nras(O_sdram_ras_n),
 	.sdram_ncs(O_sdram_cs_n), .sdram_cke(O_sdram_cke));
@@ -187,18 +187,20 @@ cps1_video video(.clk_core(clk_hi), .test(!loaded), .ce_pix(pxl_cen), .ch_left(s
 // ---------------- status + JTAG debug probe (ER1) ----------------
 assign leds = {HS, VS, game_rst, loaded, loading};
 reg [2:0] vs_d; reg [31:0] n_frames = 0; reg [15:0] n_main = 0, n_ram = 0, n_scr = 0, n_snd = 0, n_pcm = 0, n_mainok = 0, n_objok = 0;
-reg [20:0] last_main = 0; reg [3:0] mc_d = 0;
+reg [20:0] last_main = 0; reg [7:0] ed = 0; reg mok_d = 0; reg [15:0] n_rdy = 0;     // ed: previous values of the probed levels, for edge counting
 always @(posedge clk_hi) begin
 	vs_d <= {vs_d[1:0], VS};
+	ed <= {d_ba_rdy, d_pcm_ok, d_obj_ok, d_pcm_cs, d_snd_cs, d_scr_cs, d_ram_cs, d_main_cs};
 	if (vs_d[2] & ~vs_d[1]) n_frames <= n_frames + 1'd1;
-	mc_d <= {mc_d[2:0], d_main_cs};
-	if (d_main_cs & ~mc_d[0]) begin n_main <= n_main + 1'd1; last_main <= d_main_addr; end
-	if (d_main_ok) n_mainok <= n_mainok + 1'd1;
-	if (d_ram_cs) n_ram <= n_ram + 1'd1;
-	if (d_scr_cs) n_scr <= n_scr + 1'd1;
-	if (d_snd_cs) n_snd <= n_snd + 1'd1;
-	if (d_pcm_cs) n_pcm <= n_pcm + 1'd1;
-	if (d_obj_ok) n_objok <= n_objok + 1'd1;
+	if (d_main_cs & ~ed[0]) begin n_main <= n_main + 1'd1; last_main <= d_main_addr; end
+	mok_d <= d_main_ok;
+	if (d_main_ok & ~mok_d) n_mainok <= n_mainok + 1'd1;   // main ROM answers (ok rising edges)
+	if (d_ba_rdy & ~ed[7]) n_rdy <= n_rdy + 1'd1;           // SDRAM read-data-ready pulses (all banks)
+	if (d_ram_cs  & ~ed[1]) n_ram <= n_ram + 1'd1;
+	if (d_scr_cs  & ~ed[2]) n_scr <= n_scr + 1'd1;
+	if (d_snd_cs  & ~ed[3]) n_snd <= n_snd + 1'd1;
+	if (d_pcm_ok  & ~ed[6]) n_pcm <= n_pcm + 1'd1;          // PCM slot answers (edges)
+	if (d_obj_ok  & ~ed[5]) n_objok <= n_objok + 1'd1;      // obj slot answers (edges)
 end
 reg [31:0] n_rombytes = 0, last_size = 0; reg [15:0] n_sel = 0, n_acc = 0;
 always @(posedge clk_lo) begin
@@ -208,5 +210,5 @@ always @(posedge clk_lo) begin
 end
 wire [31:0] dbg_flags = {12'h0, d_hold, init, dwnld_busy, ioctl_downl, spi_csn, spi_irqn, spi_dir, pll_locked, vid_locked, sys_resetn, loaded, loading,
 	rom_accepted, rom_data_available, game_rst, rst_mem, LVBL, LHBL, VS, HS};
-jtag_dbg #(.W(32*12)) dbg (.data({dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, 16'h0, 32'hC9510001}));
+jtag_dbg #(.W(32*12)) dbg (.data({dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
 endmodule

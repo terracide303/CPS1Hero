@@ -38,7 +38,7 @@ def interleave(zf, el):
     for p in el.findall('part'):
         m = p.get('map')
         data = part_bytes(zf, p)
-        digits = [int(c) for c in m]
+        digits = [int(c) for c in m][::-1]   # MRA map strings are written MSB first: the rightmost digit is output byte 0
         assert len(digits) == width, f"map {m} does not match output {width*8}"
         parts.append((data, digits, sum(1 for d in digits if d)))
     words = len(parts[0][0]) // parts[0][2]

@@ -42,7 +42,7 @@ module cps1_core #(parameter CLKCPU_KHZ=`CPS1_CLKCPU_KHZ)(
     output        dwnld_busy,
     output        init,
     // debug taps
-    output        dbg_main_cs, dbg_main_ok, dbg_ram_cs, dbg_scr_cs, dbg_snd_cs, dbg_pcm_cs, dbg_obj_ok, dbg_hold_rst,
+    output        dbg_main_cs, dbg_main_ok, dbg_ram_cs, dbg_scr_cs, dbg_snd_cs, dbg_pcm_cs, dbg_obj_ok, dbg_pcm_ok, dbg_ba_rdy, dbg_hold_rst,
     output [21:1] dbg_main_addr,
     // SDRAM pins
 `ifdef VERILATOR
@@ -103,6 +103,10 @@ reg  [3:0] rst_cpu_sr, rst_sr;
 always @(posedge clk_cpu) rst_cpu_sr <= {rst_cpu_sr[2:0], rst | game_rst | hold_rst | init | dwnld_busy};
 always @(posedge clk)     rst_sr     <= {rst_sr[2:0],     rst | game_rst | hold_rst | init | dwnld_busy};
 wire rst_h = rst_sr[3], rst48_h = rst_cpu_sr[3];
+// slots (and their RAM erase) are reset like jtframe's game_rst: system reset, game reset, SDRAM init and download; NOT hold_rst (it is the erase-busy flag)
+reg [3:0] slot_rst_sr = 4'hf;
+always @(posedge clk) slot_rst_sr <= {slot_rst_sr[2:0], rst | game_rst | init | dwnld_busy};
+wire slot_rst = slot_rst_sr[3];
 
 jtcps1_game u_game(
     .rst        ( rst_h     ),
@@ -185,7 +189,7 @@ jtframe_dwnld #(
     .ioctl_dout   ( ioctl_dout       ),
     .ioctl_wr     ( ioctl_wr         ),
     .gfx4_en      ( 1'b0 ), .gfx8_en( 1'b0 ), .gfx16_en( 1'b0 ), .gfx16b_en( 1'b0 ), .gfx16c_en( 1'b0 ),
-    .prog_addr    ( raw_addr[21:1]   ),
+    .prog_addr    ( raw_addr         ),
     .prog_data    ( raw_data         ),
     .prog_mask    ( prog_mask        ),
     .prog_we      ( prog_we          ),
@@ -195,7 +199,6 @@ jtframe_dwnld #(
     .header       ( header           ),
     .sdram_ack    ( prog_ack         )
 );
-assign raw_addr[0] = 1'b0;
 assign dwnld_busy = ioctl_rom | prom_we | prog_we;
 
 // ---------------- SDRAM slots ----------------
@@ -205,7 +208,7 @@ wire [ 1:0] ba0_dsn, ba1_dsn, ba2_dsn, ba3_dsn;
 wire [ 3:0] ba_rd, ba_wr, ba_ack, ba_dst, ba_dok, ba_rdy;
 wire [15:0] data_read;
 
-assign dbg_main_cs=main_cs, dbg_main_ok=main_ok, dbg_ram_cs=ram_cs, dbg_scr_cs=scr_cs, dbg_snd_cs=snd_cs, dbg_pcm_cs=pcm_cs, dbg_obj_ok=obj_ok, dbg_hold_rst=hold_rst, dbg_main_addr=main_addr;
+assign dbg_main_cs=main_cs, dbg_main_ok=main_ok, dbg_ram_cs=ram_cs, dbg_scr_cs=scr_cs, dbg_snd_cs=snd_cs, dbg_pcm_cs=pcm_cs, dbg_obj_ok=obj_ok, dbg_pcm_ok=pcm_ok, dbg_ba_rdy=|ba_rdy, dbg_hold_rst=hold_rst, dbg_main_addr=main_addr;
 
 jtframe_ram1_4slots #(
     .SDRAMW(SDRAMW-1), .TAG_RAM(`CPS1_TAG_RAM),
@@ -216,7 +219,7 @@ jtframe_ram1_4slots #(
     ,.SLOT1_DOUBLE(1), .SLOT2_DOUBLE(1), .SLOT3_DOUBLE(1)
     ,.SLOT1_BURSTLEN(64), .SLOT2_BURSTLEN(64), .SLOT3_BURSTLEN(64)
 ) u_bank0(
-    .rst         ( rst        ),
+    .rst         ( slot_rst   ),
     .clk         ( clk        ),
     .slot0_addr  ( ram_addr   ),
     .slot1_addr  ( vram_addr  ),
@@ -246,7 +249,7 @@ jtframe_rom_1slot #(
     .SDRAMW(SDRAMW-1), .TAG_RAM(`CPS1_TAG_RAM), .SLOT0_AW(18), .SLOT0_DW(8),
     .SLOT0_DOUBLE(1), .SLOT0_BURSTLEN(64)
 ) u_bank1(
-    .rst         ( rst        ),
+    .rst         ( slot_rst   ),
     .clk         ( clk        ),
     .slot0_addr  ( pcm_addr   ),
     .slot0_dout  ( pcm_data   ),
@@ -272,7 +275,7 @@ jtframe_rom_4slots #(
     ,.SLOT0_DOUBLE(1), .SLOT1_DOUBLE(1), .SLOT2_DOUBLE(1), .SLOT3_DOUBLE(1)
     ,.SLOT0_BURSTLEN(64), .SLOT1_BURSTLEN(64), .SLOT2_BURSTLEN(64), .SLOT3_BURSTLEN(64)
 ) u_bank3(
-    .rst         ( rst        ),
+    .rst         ( slot_rst   ),
     .clk         ( clk        ),
     .slot0_addr  ( { obj_addr,   1'b0 } ),
     .slot1_addr  ( { scr_addr,   1'b0 } ),
@@ -323,7 +326,7 @@ jtframe_sdram64 #(
     .ba3_din    ( ba3_din ), .ba3_dsn( ba3_dsn ),
     .rdy        ( ba_rdy ), .ack( ba_ack ), .dok( ba_dok ), .dst( ba_dst ),
     .prog_en    ( ioctl_rom | prog_we ),
-    .prog_addr  ( raw_addr[21:0] ),
+    .prog_addr  ( raw_addr ),
     .prog_ba    ( prog_ba ),
     .prog_rd    ( prog_rd ),
     .prog_wr    ( prog_we ),
