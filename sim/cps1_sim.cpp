@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <vector>
 #include <string>
+#include <map>
 #include "Vcps1_core.h"
 #include "verilated.h"
 #include "sdram.h"
@@ -15,7 +16,10 @@ static Vcps1_core *top;
 static SDRAMModel *model;
 static uint64_t simtime_ps = 0;
 static uint64_t cyc = 0;              // clk72 cycles
-static const uint64_t HALF_PS = 6944; // 72 MHz half period
+#ifndef SIM_HALF_PS
+#define SIM_HALF_PS 6944
+#endif
+static const uint64_t HALF_PS = SIM_HALF_PS; // 72 MHz half period (6944 ps); 80 MHz: 6250
 
 // frame capture
 static std::vector<uint8_t> fb(512*300*3);
@@ -35,6 +39,7 @@ static void save_frame(int w, int h) {
     fclose(f);
 }
 
+static unsigned last_seen=0; static int pr_ok=0, ram_log=0; static unsigned pr_addr=0; static std::map<unsigned,unsigned> hist; static int hist_on=0;
 static uint64_t c_act=0,c_rd=0,c_wr=0,c_ref=0;
 static void sdram_tick() {
     SDRAMPins p;
@@ -50,9 +55,12 @@ static void step_cycle(int half) {
     // half = 0: clk72 cycle 0 (clk36 rises), half = 1: clk72 cycle 1 (clk36 low)
     top->clk_cpu = half==0 ? 1 : 0;
     // pixel enables
-    unsigned pc = cyc % 9;
+#ifndef SIM_PXL
+#define SIM_PXL 9
+#endif
+    unsigned pc = cyc % SIM_PXL;
     top->pxl_cen  = pc==0;
-    top->pxl2_cen = pc==0 || pc==4;
+    top->pxl2_cen = pc==0 || pc==SIM_PXL/2;
     top->clk = 1; top->eval(); simtime_ps += HALF_PS;
     // video capture on rising edge when cen
     if( top->pxl_cen ) {
@@ -64,12 +72,17 @@ static void step_cycle(int half) {
         if( lvbl_d && !top->LVBL ) {                           // frame done
             if( frames % dump_every == 0 ) save_frame(maxx+1, py);
             frames++; last_frame_cyc = cyc; maxx=0;
+            if(frames==40) hist_on=1;
+            if(frames==41){ hist_on=0; fprintf(stderr,"ADDR HISTOGRAM frame 40: %zu distinct\n", hist.size()); for(auto&kv:hist) fprintf(stderr,"  %06x %u\n", kv.first, kv.second); }
             if( frames%5==0 ) fprintf(stderr, "frame %d: main reqs %llu ok %llu last addr %06x max %06x ram %llu scr %llu snd %llu hold=%d init=%d busy=%d sdram act %llu rd %llu wr %llu ref %llu\n", frames, (unsigned long long)n_main,(unsigned long long)n_mok, last_main<<1, maxmain<<1, (unsigned long long)n_ram,(unsigned long long)n_scr,(unsigned long long)n_snd, (int)top->dbg_hold_rst, (int)top->init, (int)top->dwnld_busy, (unsigned long long)c_act,(unsigned long long)c_rd,(unsigned long long)c_wr,(unsigned long long)c_ref);
         }
         lvbl_d = top->LVBL;
     }
     { int m=top->dbg_main_cs, r=top->dbg_ram_cs, sc=top->dbg_scr_cs, sn=top->dbg_snd_cs, k=top->dbg_main_ok;
+      if(hist_on && m && (!pm || (unsigned)top->dbg_main_addr!=last_seen)) hist[top->dbg_main_addr<<1]++; if(m) last_seen=top->dbg_main_addr;
       if(m&&!pm){ if(n_main<40) fprintf(stderr,"main req %llu addr %06x at cyc %llu\n",(unsigned long long)n_main,(unsigned)top->dbg_main_addr<<1,(unsigned long long)cyc); n_main++; last_main=top->dbg_main_addr; if(last_main>maxmain)maxmain=last_main;} if(r&&!pr)n_ram++; if(sc&&!ps)n_scr++; if(sn&&!pn)n_snd++; if(k&&!pk)n_mok++; pm=m;pr=r;ps=sc;pn=sn;pk=k; }
+    if(hist_on && top->dbg_ram_cs && (top->dbg_ram_ok||top->dbg_ram_we) && (!pr_ok||top->dbg_ram_addr!=pr_addr) && ram_log<60){ ram_log++; fprintf(stderr,"RAM %s addr %05x din %04x dsn %d data %04x ok %d\n", top->dbg_ram_we?"WR":"RD", (unsigned)top->dbg_ram_addr<<1, top->dbg_ram_din, top->dbg_ram_dsn, top->dbg_ram_data, top->dbg_ram_ok); }
+    pr_ok = top->dbg_ram_cs&&(top->dbg_ram_ok||top->dbg_ram_we); pr_addr = top->dbg_ram_addr;
     top->clk = 0; top->eval(); simtime_ps += HALF_PS;
     sdram_tick();           // the chip sees the falling edge of the controller clock
     top->eval();

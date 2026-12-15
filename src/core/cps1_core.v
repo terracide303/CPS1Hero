@@ -44,6 +44,7 @@ module cps1_core #(parameter CLKCPU_KHZ=`CPS1_CLKCPU_KHZ)(
     // debug taps
     output        dbg_main_cs, dbg_main_ok, dbg_ram_cs, dbg_scr_cs, dbg_snd_cs, dbg_pcm_cs, dbg_obj_ok, dbg_pcm_ok, dbg_ba_rdy, dbg_hold_rst,
     output [21:1] dbg_main_addr,
+    output [20:1] dbg_ram_addr, output dbg_ram_we, output dbg_ram_ok, output [15:0] dbg_ram_din, dbg_ram_data, output [1:0] dbg_ram_dsn, output [15:0] dbg_main_data,
     // SDRAM pins
 `ifdef VERILATOR
     input  [15:0] sdram_dq,          // simulation: the C++ SDRAM model drives it, sdram_din carries the written data
@@ -208,6 +209,7 @@ wire [ 1:0] ba0_dsn, ba1_dsn, ba2_dsn, ba3_dsn;
 wire [ 3:0] ba_rd, ba_wr, ba_ack, ba_dst, ba_dok, ba_rdy;
 wire [15:0] data_read;
 
+assign dbg_ram_addr=ram_addr, dbg_ram_we=ram_we, dbg_ram_ok=ram_ok, dbg_ram_din=ram_din, dbg_ram_data=ram_data, dbg_ram_dsn=ram_dsn, dbg_main_data=main_data;
 assign dbg_main_cs=main_cs, dbg_main_ok=main_ok, dbg_ram_cs=ram_cs, dbg_scr_cs=scr_cs, dbg_snd_cs=snd_cs, dbg_pcm_cs=pcm_cs, dbg_obj_ok=obj_ok, dbg_pcm_ok=pcm_ok, dbg_ba_rdy=|ba_rdy, dbg_hold_rst=hold_rst, dbg_main_addr=main_addr;
 
 jtframe_ram1_4slots #(

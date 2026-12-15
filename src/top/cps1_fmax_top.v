@@ -65,7 +65,7 @@ cps1_core u_core(
     .dipsw(32'hffff_ffff ^ {lfsr[31:28], 28'd0}),
     .ioctl_rom(ia[25]), .ioctl_addr(ia), .ioctl_dout(id), .ioctl_wr(iw), .ioctl_din(ioctl_din),
     .ioctl_ram(1'b0), .dwnld_busy(dwnld_busy), .init(init),
-    .dbg_main_cs(), .dbg_main_ok(), .dbg_ram_cs(), .dbg_scr_cs(), .dbg_snd_cs(), .dbg_pcm_cs(), .dbg_obj_ok(), .dbg_hold_rst(), .dbg_main_addr(),
+    .dbg_main_cs(), .dbg_main_ok(), .dbg_ram_cs(), .dbg_scr_cs(), .dbg_snd_cs(), .dbg_pcm_cs(), .dbg_obj_ok(), .dbg_hold_rst(), .dbg_main_addr(), .dbg_ram_addr(), .dbg_ram_we(), .dbg_ram_ok(), .dbg_ram_din(), .dbg_ram_data(), .dbg_ram_dsn(), .dbg_main_data(),
     .sdram_dq(IO_sdram_dq), .sdram_a(O_sdram_addr), .sdram_dqml(sdram_dqml), .sdram_dqmh(sdram_dqmh),
     .sdram_ba(O_sdram_ba), .sdram_nwe(O_sdram_wen_n), .sdram_ncas(O_sdram_cas_n), .sdram_nras(O_sdram_ras_n),
     .sdram_ncs(O_sdram_cs_n), .sdram_cke(O_sdram_cke)
