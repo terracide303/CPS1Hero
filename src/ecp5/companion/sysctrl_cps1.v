@@ -45,7 +45,7 @@ always @(posedge clk) begin
     state <= 4'd0; leds <= 2'b00;
     main_reset <= 1'b1; main_reset_timeout <= 27'd100_000_000; // ~2 s @ 48 MHz or until MCU releases
     buttons_irq_enable <= 1'b1; int_ack <= 8'h00; coldboot <= 1'b1; sys_int <= 1'b1;
-    system_type <= 1'b0; system_video <= 1'b0; system_dip <= 3'b000;
+    system_type <= 1'b0; system_video <= 1'b0; system_dip <= 3'b010;   // CPS1 port: free play ON by default
     system_fix_en <= 1'b1; system_spr_en <= 1'b1;
   end else begin
     buttonsD <= buttons; buttonsD2 <= buttonsD;

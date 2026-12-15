@@ -107,7 +107,7 @@ int main(int argc, char **argv) {
     g_rom = &rom;
     top = new Vcps1_core; model = new SDRAMModel(9, false);
     top->rst = 1; top->game_rst = 1; top->cab_1p = 0xf; top->coin = 0xf; top->joystick1 = 0x3ff; top->joystick2 = 0x3ff;
-    top->service = 1; top->dip_pause = 1; top->dip_test = 1; top->dipsw = 0x009ff4ff;
+    top->service = 1; top->dip_pause = 1; top->dip_test = 1; top->dipsw = getenv("DIPSW") ? strtoul(getenv("DIPSW"),0,16) : 0x009bf4ff;   // default: free play on
     top->ioctl_rom = 0; top->ioctl_wr = 0; top->ioctl_addr = 0; top->ioctl_dout = 0; top->ioctl_ram = 0;
     top->sdram_dq = 0; top->pxl_cen = 0; top->pxl2_cen = 0;
     for(int i=0;i<200;i++) step_clk36();

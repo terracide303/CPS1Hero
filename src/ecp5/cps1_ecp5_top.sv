@@ -70,9 +70,9 @@ wire hid_int, sdc_int;
 wire sys_reset_osd, sys_type_u, sys_video_u, sys_fix_u, sys_spr_u;
 wire [2:0] sys_dip_u;
 wire [9:0] hid_p1, hid_p2;
-wire hid_coin1, hid_coin2;
+wire hid_coin1, hid_coin2, hid_start1, hid_start2, hid_menu;
 // Select+Start (P1 or P2 pad) -> 100 ms virtual press of the OSD button (buttons[1]), as FPGA Companion expects
-wire ss_now = (hid_p1[9] & hid_p1[8]) | (hid_p2[9] & hid_p2[8]);
+wire ss_now = hid_menu;
 reg ss_d = 0, ss_q = 0; reg [22:0] ss_cnt = 0;
 always @(posedge clk_lo) begin
 	ss_d <= ss_now; ss_q <= ss_d;
@@ -92,10 +92,10 @@ sysctrl_cps1 sysctrl (.clk(clk_lo), .reset(rst_lo),
 // DB9 joysticks (active low on pins) -> {fire2,fire,up,down,left,right}
 wire [5:0] js0 = gpio_i[5:0];
 wire [5:0] db9_joy0 = { !js0[5], !js0[0], !js0[2], !js0[1], !js0[4], !js0[3] };
-hid_neo hid (.clk(clk_lo), .reset(rst_lo),
+hid_cps1 hid (.clk(clk_lo), .reset(rst_lo),
 	.data_in_strobe(mcu_hid_strobe), .data_in_start(mcu_start), .data_in(mcu_data_out), .data_out(hid_data_out),
 	.db9_port(db9_joy0), .irq(hid_int), .iack(int_ack[1]),
-	.p1(hid_p1), .p2(hid_p2), .coin1(hid_coin1), .coin2(hid_coin2));
+	.p1(hid_p1), .p2(hid_p2), .start1(hid_start1), .start2(hid_start2), .coin1(hid_coin1), .coin2(hid_coin2), .menu_combo(hid_menu));
 
 // SD card + ROM image interface
 wire [7:0]  sd_rd, sd_wr; wire [31:0] sd_sector; wire [8:0] sd_byte_index; wire sd_rd_byte_strobe, sd_busy, sd_done;
@@ -151,13 +151,14 @@ wire pxl_cen  = pc==4'd0;
 wire pxl2_cen = pc==4'd0 || pc==PXL_MID;
 
 // ---------------- player inputs ----------------
-// jtframe joystick bits: [3:0] = {up,down,left,right}, [4..9] buttons; all active low
-function [9:0] cpsjoy(input [9:0] p);
-	cpsjoy = ~{2'b00, p[7], p[6], p[5], p[4], p[0], p[1], p[2], p[3]};
-endfunction
-wire [9:0] joy1 = cpsjoy(hid_p1), joy2 = cpsjoy(hid_p2);
-wire [3:0] cab_1p = ~{2'b00, hid_p2[8], hid_p1[8]};
+// hid_cps1 outputs {btn6..btn1, up, down, left, right} active high = jtframe joystick order; the core wants them active low
+wire [9:0] joy1 = ~hid_p1, joy2 = ~hid_p2;
+wire [3:0] cab_1p = ~{2'b00, hid_start2, hid_start1};
 wire [3:0] coin   = ~{2'b00, hid_coin2, hid_coin1 | ~user_n};
+// DIP switches: Final Fight MRA defaults ff,f4,9f (DSWA, DSWB, DSWC) with the OSD options applied:
+// "Free Play" (DSWC bit 2, active low) and "Flip Screen" (DSWC bit 4, active low).
+wire dip_freeplay = sys_dip_u[1], dip_flip_osd = sys_dip_u[0];
+wire [31:0] dipsw = {8'h00, 8'h9f & ~{3'b000, dip_flip_osd, 1'b0, dip_freeplay, 2'b00}, 8'hf4, 8'hff};
 
 // ---------------- core + SDRAM ----------------
 wire [7:0] R, G, B;
@@ -173,7 +174,7 @@ cps1_core core(
 	.snd_l(snd_l), .snd_r(snd_r),
 	.cab_1p(cab_1p), .coin(coin), .joystick1(joy1), .joystick2(joy2),
 	.service(1'b1), .dip_pause(1'b1), .dip_test(1'b1),
-	.dipsw(32'h009f_f4ff),     // Final Fight MRA defaults ff,f4,9f
+	.dipsw(dipsw),
 	.ioctl_rom(ioctl_downl), .ioctl_addr(ioctl_addr[25:0]), .ioctl_dout(ioctl_dout), .ioctl_wr(ioctl_wr),
 	.ioctl_din(ioctl_din), .ioctl_ram(1'b0), .dwnld_busy(dwnld_busy), .init(init),
 	.dbg_main_cs(d_main_cs), .dbg_main_ok(d_main_ok), .dbg_ram_cs(d_ram_cs), .dbg_scr_cs(d_scr_cs), .dbg_snd_cs(d_snd_cs),
