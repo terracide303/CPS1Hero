@@ -68,6 +68,8 @@ module hdmi_cps1
     input logic clk_audio,
     // synchronous reset back to 0,0
     input logic reset,
+    input logic ser_reset,          // CPS1 port: reset of the serializer only (held until the PLL has been locked for ~1 ms, never pulsed per frame)
+    output logic [31:0] dbg_ser,    // serializer phase diagnostics
     input logic [23:0] rgb,
     input logic [AUDIO_BIT_WIDTH-1:0] audio_sample_word [1:0],
 
@@ -388,6 +390,6 @@ generate
     end
 endgenerate
 
-serializer #(.NUM_CHANNELS(NUM_CHANNELS), .VIDEO_RATE(VIDEO_RATE)) serializer(.clk_pixel(clk_pixel), .clk_pixel_x5(clk_pixel_x5), .reset(reset), .tmds_internal(tmds_internal), .tmds(tmds), .tmds_clock(tmds_clock));
+serializer #(.NUM_CHANNELS(NUM_CHANNELS), .VIDEO_RATE(VIDEO_RATE)) serializer(.clk_pixel(clk_pixel), .clk_pixel_x5(clk_pixel_x5), .reset(ser_reset), .tmds_internal(tmds_internal), .tmds(tmds), .tmds_clock(tmds_clock), .dbg(dbg_ser));
 
 endmodule

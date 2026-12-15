@@ -63,6 +63,16 @@ always @(posedge clk) begin
             7'h07: kp1[9] <= ~rel;  // D  button 6
             7'h1e: kstart1 <= ~rel; // 1  start P1
             7'h1f: kstart2 <= ~rel; // 2  start P2
+            7'h0c: kp2[3] <= ~rel;  // I  P2 up
+            7'h0e: kp2[2] <= ~rel;  // K  P2 down
+            7'h0d: kp2[1] <= ~rel;  // J  P2 left
+            7'h0f: kp2[0] <= ~rel;  // L  P2 right
+            7'h0a: kp2[4] <= ~rel;  // G  P2 button 1
+            7'h0b: kp2[5] <= ~rel;  // H  P2 button 2
+            7'h17: kp2[6] <= ~rel;  // T  P2 button 3
+            7'h1c: kp2[7] <= ~rel;  // Y  P2 button 4
+            7'h18: kp2[8] <= ~rel;  // U  P2 button 5
+            7'h12: kp2[9] <= ~rel;  // O  P2 button 6
             7'h22: kcoin1  <= ~rel; // 5  coin 1
             7'h23: kcoin2  <= ~rel; // 6  coin 2
             default: ;

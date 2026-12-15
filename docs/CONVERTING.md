@@ -1,0 +1,37 @@
+# Converting your own CPS1 ROM zips (one page)
+
+You need: Python 3 (3.8 or newer, nothing to install), your MAME romset zips (for example `ffight.zip`) and the MRA files of the jtcps1 core.
+The MRA files are small text files without game data; get them from https://github.com/jotego/jtbin (folder `mra`, files like `ffight_world1.mra`). Put the ones you need in a folder, e.g. `~/cps1-mra`.
+
+## Convert
+```
+python3 tools/make_cps1.py --mra ~/cps1-mra --out ~/cps1-games  ~/roms/ffight.zip
+```
+* The zip name must be the MAME set name (`ffight.zip`); the tool picks the MRA whose `<setname>` equals it.
+* `--out` is a folder OUTSIDE this git repository (the tool refuses to write inside any git work tree: the result contains the game).
+* Clone sets need their parent zip as well, for example `--parent sf2.zip` when you convert `sf2ua.zip` (files are looked up by CRC in the game zip first, then in the parents).
+* Several zips at once: `... --out ~/cps1-games a.zip b.zip` (the same `--parent`s apply to all).
+* `python3 tools/make_cps1.py --list ~/cps1-mra` shows the MRA set and whether each game is supported.
+
+The tool prints the size, the region offsets and the DIP information it found (free play, flip, difficulty, test). If a ROM file is missing or has a wrong CRC it stops and says which one.
+
+## Use
+1. Copy the `.cps1` files to the SD card (any folder; for example `/games`) and `cps1.ini` to the SD card root (the repo has one; it says `image1=/sd/game.cps1`; the OSD can write it for you).
+2. Power on, press Select+Start on the pad (or F12 on a keyboard, or the USER button), choose `Game (.cps1)`, pick a file. The game starts by itself; another file can be picked later without powering off (the core resets).
+3. `Save settings` writes the last game and the options to `cps1.ini`; the board starts that game next time.
+
+## Which games work
+The jtcps1 core covers the CPS1 board family with a YM2151 + OKI M6295 sound system. The MRA set made by `mame2mra` (jtcores `cores/cps1/cfg/mame2mra.toml`) contains roughly 170 sets: Final Fight, Street Fighter II (all World/USA/Japan/Champion Edition/Hyper Fighting/Turbo variants), Ghouls'n Ghosts, Strider, Forgotten Worlds, Mercs, Magic Sword, King of Dragons, Knights of the Round, Captain Commando, 1941, Varth, Willow, Nemo, Carrier Air Wing, Mega Twins, Dynasty Wars, Quiz and Dragons, Pang! 3, Mega Man (Rockman), Street Fighter Zero (CPS "ch" boards), U.N. Squadron (Area 88), Three Wonders and more (`--list` shows exactly what your MRA folder contains). The authors skip some sets that do not boot (certain bootlegs, `ganbare`, `pmonster`, `ffightae` ...).
+
+NOT supported in this beta (the tool refuses them, `--list` marks them `NO`):
+* CPS1.5 / QSound games (MRA `<rbf>` is not `jtcps1`): Cadillacs and Dinosaurs, The Punisher, Warriors of Fate and other QSound boards. They need another core.
+* CPS2 games.
+* Bootlegs and sets the jtcps1 authors list as "won't boot".
+
+Games that need special handling (all taken from the MRA, nothing for you to do, but not verified on this board):
+* Pang! 3: ROM decryption bit in the header.
+* Dial / rotary games (Forgotten Worlds `forgottn*`, `mpumpkin`): the original uses a rotary dial; this beta only maps buttons (rotate left / right = the pad buttons), so they are playable but awkward.
+* Games with 6 buttons (the Street Fighter II family) use pad buttons 1..6 (face buttons + L + R); see `docs/INPUTS.md`.
+* Vertical-monitor games are shown horizontally (no rotation in this beta).
+
+Verified so far: Final Fight (World set 1) only (the owner has only this romset). Everything else is "should work per the MRA"; report problems with the set name.

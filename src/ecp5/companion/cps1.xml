@@ -32,6 +32,21 @@
         <listentry label="Off" value="0"/>
         <listentry label="On" value="1"/>
       </list>
+      <list label="Difficulty:" id="L" default="0">
+        <listentry label="Game default" value="0"/>
+        <listentry label="Easiest" value="1"/>
+        <listentry label="Easy" value="2"/>
+        <listentry label="Hard" value="3"/>
+        <listentry label="Hardest" value="4"/>
+      </list>
+      <list label="Service:" id="Z" default="0">
+        <listentry label="Off" value="0"/>
+        <listentry label="On" value="1"/>
+      </list>
+      <list label="Test mode:" id="T" default="0">
+        <listentry label="Off" value="0"/>
+        <listentry label="On" value="1"/>
+      </list>
     </menu>
     <button label="Save settings" action="save"/>
     <button label="Reset" action="reset_hide"/>

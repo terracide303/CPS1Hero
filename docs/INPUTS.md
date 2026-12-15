@@ -3,9 +3,8 @@ Pad (USB, through the FPGA-Companion; SNES-like pads report buttons 1-4 in the j
 - D-pad = joystick; button 1..4 = fire 1..4; L = fire 5; R = fire 6 (Final Fight: attack = fire 1, jump = fire 2; SF2-style games use all six).
 - Start = 1P/2P start (pad 1 / pad 2); Select = coin 1 / coin 2; **Select+Start = open the OSD** (it also gives a coin and a start pulse, harmless in free play).
 - Keyboard: arrows, Z X C = fire 1-3, A S D = fire 4-6, 1 / 2 = start, 5 / 6 = coin 1 / 2. DB9 port 1: stick + fire/fire2 = fire 1/2. USER button = coin 1 and OSD (companion).
-- Pad 2 and the second DB9 are not wired yet (pad 2 works through USB).
-OSD (`cps1.xml`): Game (.cps1) image (default `game.cps1`), DIP switches: Free play (default ON for bring-up), Flip screen (default off), Save settings (cps1.ini), Reset.
-DIP defaults = the jtbin MRA defaults of the game (Final Fight: DSWA ff, DSWB f4, DSWC 9f: Normal difficulty, 3 lives, demo sounds on, no flip) with free play switched on in the FPGA
-(DSWC bit 2 cleared), so no coin is needed to start. Other games: DIP bytes come from their MRA `default=`; currently hard-wired for Final Fight in `cps1_ecp5_top.sv`.
+- Pad 2: a second USB pad through the Companion (same mapping: D-pad, buttons 1..4, L/R = 5/6, Select = coin 2, Start = start 2). Keyboard player 2: I/J/K/L = up/left/down/right, G H T Y U O = buttons 1..6, 2 = start 2, 6 = coin 2. The Icepi Zero DB9 port 1 only is wired in this beta (gpio 0..5); a second DB9 is not used because its pins on the carrier were not verified.
+OSD (`cps1.xml`): Game (.cps1) image (file browser; default `game.cps1`), DIP switches: Free play (default ON), Flip screen (default off), Difficulty (Game default / Easiest / Easy / Hard / Hardest), Service (off), Test mode (off), then Save settings (cps1.ini) and Reset. Free play, Flip, Difficulty and Test apply to the DIP positions stored in the container (docs/CONTAINER.md); Service is the cabinet service button input.
+DIP defaults = the jtbin MRA defaults of the game, stored in the container trailer (Final Fight: DSWA ff, DSWB f4, DSWC 9f: Normal difficulty, 3 lives, demo sounds on, no flip), with free play switched on by the OSD default so no coin is needed to start. Containers without a trailer fall back to the Final Fight values.
 Status of the sources: `hid_cps1.v` is derived from the Neo Geo repo's `hid_neo.v` with the mapping above (the Neo version used L/R as start/select, which does not match the Companion report).
 Not yet verified on hardware.

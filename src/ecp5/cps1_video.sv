@@ -17,7 +17,9 @@ module cps1_video (
 	output reg [15:0] dbg_vstarts = 0,      // frame starts seen by the HDMI side
 	output reg [15:0] dbg_aw_pk_l = 0, dbg_aw_pk_r = 0,   // sticky peaks (absolute) of the 48 kHz hold registers
 	output reg [31:0] dbg_aticks = 0, dbg_aw_nz = 0,       // 48 kHz sample ticks, non-zero held samples
-	output [31:0] dbg_pkt
+	output [31:0] dbg_pkt,
+	output [31:0] dbg_ser,                  // HDMI serializer phase diagnostics (hdmi/serializer.sv)
+	output reg [15:0] dbg_txrel = 0         // times the HDMI transmitter was released from its start-up reset
 );
 // ---------------- write side (clk_core) ----------------
 reg [17:0] lbuf [0:1023];   // two banks of 512 pixels (6 bits per colour)
@@ -58,7 +60,18 @@ always @(posedge clk_pix) if (vstart) dbg_vstarts <= dbg_vstarts + 1'd1;
 // source frame start == cy 526 (2 lines before active, line-buffer delay)
 wire [9:0] cx, cy;
 reg [1:0] test_s = 0; always @(posedge clk_pix) test_s <= {test_s[0], test};
-wire hreset = (vstart & ~test_s[1]) | ~rst_n;
+// Start-up of the HDMI transmitter: held in reset until the video PLL has been locked for ~1 ms (27000 pixel clocks), released
+// synchronously in the pixel domain. ser_reset (serializer only) is exactly this; the frame-restart pulses (vstart) no longer reset the serializer.
+reg [1:0] lk_s = 2'b00; reg [15:0] tx_cnt = 16'd0; reg tx_ready = 1'b0;
+always @(posedge clk_pix or negedge rst_n)
+	if (!rst_n) begin lk_s <= 2'b00; tx_cnt <= 16'd0; tx_ready <= 1'b0; end
+	else begin
+		lk_s <= {lk_s[0], 1'b1};
+		if (lk_s[1] && !tx_ready) begin tx_cnt <= tx_cnt + 1'd1; if (tx_cnt == 16'd30000) tx_ready <= 1'b1; end
+	end
+reg txr_d = 1'b0; always @(posedge clk_pix) begin txr_d <= tx_ready; if (tx_ready & ~txr_d) dbg_txrel <= dbg_txrel + 1'd1; end
+wire ser_reset = ~tx_ready;
+wire hreset = (vstart & ~test_s[1]) | ~rst_n | ~tx_ready;
 
 // next pixel position (BRAM read has 1 cycle latency)
 wire last_x = (cx == 10'd863);
@@ -123,7 +136,7 @@ hdmi_cps1 #(.VIDEO_ID_CODE(201), .BIT_WIDTH(10), .BIT_HEIGHT(10), .START_X(0), .
 	.AUDIO_RATE(48000), .AUDIO_BIT_WIDTH(16), .DVI_OUTPUT(1'b0),
 	.VENDOR_NAME({"CPS1", 8'd0}), .PRODUCT_DESCRIPTION({"ECP5 CPS1", 56'd0})) hdmi (
 	.clk_pixel_x5(clk_x5), .clk_pixel(clk_pix), .clk_audio(clk_audio),
-	.reset(hreset), .rgb(rgb), .audio_sample_word(aw),
+	.reset(hreset), .ser_reset(ser_reset), .dbg_ser(dbg_ser), .rgb(rgb), .audio_sample_word(aw),
 	.tmds(tmds), .tmds_clock(tmds_clk), .cx(cx), .cy(cy),
 	.frame_width(), .frame_height(), .screen_width(), .screen_height(), .dbg_pkt_cnt(dbg_pkt));
 assign gpdi_dp = {tmds_clk, tmds[2], tmds[1], tmds[0]};

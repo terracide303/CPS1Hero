@@ -15,6 +15,9 @@ module rom_loader_sd (
 	// status
 	output        loading,
 	output        loaded,
+	// metadata trailer of the container (last 64 bytes of the image, docs/CONTAINER.md); bytes 0..23 (clk48 domain, static while the game runs)
+	output [191:0] meta,
+	output reg    meta_ok,
 	// ioctl (clk96)
 	output reg        ioctl_downl,
 	output reg [7:0]  ioctl_index,
@@ -36,15 +39,22 @@ reg [7:0]  dat;
 reg [26:0] adr;
 reg [5:0]  gap;
 reg [15:0] pgap;
+reg [7:0]  metar [0:23];
+reg [31:0] trstart;
+wire [31:0] trpos = cnt - trstart;
+wire in_tr = idx && (cnt >= trstart);
+genvar mi;
+generate for (mi = 0; mi < 24; mi = mi + 1) begin : g_meta assign meta[mi*8 +: 8] = metar[mi]; end endgenerate
+wire magic = metar[0]==8'h43 && metar[1]==8'h50 && metar[2]==8'h53 && metar[3]==8'h31 && metar[4]==8'h4d && metar[5]==8'h45 && metar[6]==8'h54 && metar[7]==8'h41 && metar[8]==8'h01;
 
 always @(posedge clk48 or negedge resetn) begin
 	if (!resetn) begin
-		st <= S_IDLE; active <= 0; sys_ok <= 0; cart_ok <= 0; wr_tog <= 0; data_strobe <= 0; cnt <= 0; pgap <= 0; gap <= 0;
+		st <= S_IDLE; active <= 0; sys_ok <= 0; cart_ok <= 0; wr_tog <= 0; data_strobe <= 0; cnt <= 0; pgap <= 0; gap <= 0; meta_ok <= 0; trstart <= 32'hffffffff;
 	end else begin
 		data_strobe <= 0;
 		case (st)
 		S_IDLE: if (accepted) begin
-			idx <= sel_index[0]; total <= img_size; cnt <= 0; pgap <= 0;
+			idx <= sel_index[0]; total <= img_size; cnt <= 0; pgap <= 0; trstart <= img_size - 32'd64; meta_ok <= 0;
 			if (sel_index == 3'd0) sys_ok <= 0; else cart_ok <= 0;
 			st <= S_GAP; active <= 1;     // short pause so downl is seen before the first byte
 		end
@@ -54,10 +64,12 @@ always @(posedge clk48 or negedge resetn) begin
 		end
 		S_DATA: begin
 			if (cnt == total) begin
-				if (idx) cart_ok <= 1; else sys_ok <= 1;
+				if (idx) begin cart_ok <= 1; meta_ok <= magic; end else sys_ok <= 1;
 				active <= 0; st <= S_DONE; pgap <= 0;
 			end else if (data_avail && gap == 0) begin
-				dat <= data; adr <= cnt[26:0]; wr_tog <= ~wr_tog; data_strobe <= 1;
+				dat <= data; adr <= cnt[26:0]; data_strobe <= 1;
+				if (in_tr) begin if (trpos < 32'd24) metar[trpos[4:0]] <= data; end   // trailer: captured, not sent to the core
+				else wr_tog <= ~wr_tog;
 				cnt <= cnt + 1'd1; gap <= 6'd31;   // CPS1 port: 32 clk_lo per byte (was 8): jtframe_dwnld has only a one-byte pending buffer, faster bytes were lost (sim)
 			end else if (gap != 0) gap <= gap - 1'd1;
 		end

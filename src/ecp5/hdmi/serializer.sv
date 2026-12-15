@@ -15,6 +15,7 @@ module serializer #(
 		       input logic	  clk_pixel_x5,
 		       input logic	  reset,
 		       input logic [9:0]  tmds_internal [NUM_CHANNELS-1:0],
+		       output logic [31:0] dbg,   // CPS1 port: serializer phase diagnostics (see below)
 `ifdef TMDS_BY_LOGIC
 		       output logic [5:0] tmds,
 		       output logic [1:0] tmds_clock
@@ -25,15 +26,52 @@ module serializer #(
 		       );
 
 `ifdef LATTICE
- // Modulo-5 counter in the 5x domain drives load vs shift
-logic [2:0] bit_cnt;
+// CPS1 port: deterministic start-up of the TMDS serializer.
+// clk_pixel (27 MHz) and clk_pixel_x5 (135 MHz) come from the same PLL VCO, but the ECP5 output dividers start at an
+// arbitrary relative phase after lock, so the clk_pixel edge can sit 0..3 VCO periods (0..5.5 ns) after an x5 edge, different
+// at every power-up. The original design counted 0..4 in the x5 domain from the reset release (random phase) and loaded the
+// pixel-domain TMDS words at count 4, which in some power-ups was within a few ns of the pixel edge: garbage on the link
+// (black screen) until the next reload. Here the x5 counter is aligned ONCE to the pixel clock: a pixel-domain toggle is
+// synchronised into the x5 domain, its edge sets the counter to a fixed value, and the load happens 3 x5 cycles after the pixel
+// edge (+-1 cycle of detection uncertainty is harmless: the TMDS words are stable for 5 cycles and the load is 2..4 cycles after).
+// Reset of the x5 domain: asynchronous assert, synchronous release in the x5 domain.
+logic [2:0] rs5;
+always_ff @(posedge clk_pixel_x5 or posedge reset)
+    if (reset) rs5 <= 3'b111; else rs5 <= {rs5[1:0], 1'b0};
+wire rst5 = rs5[2];
 
+logic tg = 1'b0;                       // toggles every pixel clock
+always_ff @(posedge clk_pixel) tg <= ~tg;
+logic [2:0] ts;                         // x5-domain synchroniser of tg
+always_ff @(posedge clk_pixel_x5) ts <= {ts[1:0], tg};
+wire det = ts[1] ^ ts[2];               // one x5 cycle per pixel clock, 2..3 cycles after the pixel edge
+
+logic [2:0] bit_cnt;
+logic aligned;
 always_ff @(posedge clk_pixel_x5) begin
-    if (reset)
-        bit_cnt <= 3'd0;
-    else
+    if (rst5) begin
+        bit_cnt <= 3'd0; aligned <= 1'b0;
+    end else if (!aligned && det) begin
+        bit_cnt <= 3'd0; aligned <= 1'b1;   // fixed phase: load (bit_cnt==4) 3 cycles after the pixel edge, then every 5 cycles
+    end else
         bit_cnt <= (bit_cnt == 3'd4) ? 3'd0 : bit_cnt + 3'd1;
 end
+
+// diagnostics: dbg = {n_slip[7:0], n_release[7:0], exp_bc[2:0], first_bc[2:0], aligned, rst5, bit_cnt[2:0], n_before[4:0]}
+logic [7:0] n_slip = 8'd0, n_rel = 8'd0; logic [2:0] first_bc = 3'd0, exp_bc = 3'd0; logic have_exp = 1'b0, rst5_d = 1'b1;
+logic [4:0] n_before = 5'd0;
+always_ff @(posedge clk_pixel_x5) begin
+    rst5_d <= rst5;
+    if (rst5_d & ~rst5) n_rel <= n_rel + 8'd1;
+    if (!aligned && !rst5 && det) first_bc <= bit_cnt;       // counter value at the first pixel edge: random phase of the old design
+    if (!aligned && !rst5 && !det && n_before != 5'd31) n_before <= n_before + 5'd1;
+    if (rst5) begin have_exp <= 1'b0; end
+    else if (aligned && det) begin
+        if (!have_exp) begin have_exp <= 1'b1; exp_bc <= bit_cnt; end
+        else if (bit_cnt != exp_bc && n_slip != 8'hff) n_slip <= n_slip + 8'd1;
+    end
+end
+assign dbg = {n_slip, n_rel, exp_bc, first_bc, aligned, rst5, bit_cnt, n_before};
 
 // ----------------------------------------------------
 // Data channels
@@ -44,7 +82,7 @@ for (i = 0; i < NUM_CHANNELS; i++) begin : g_ser
     logic [9:0] shift;
 
     always_ff @(posedge clk_pixel_x5) begin
-        if (reset)
+        if (rst5)
             shift <= 10'b0;
         else if (bit_cnt == 3'd4)
             shift <= tmds_internal[i];   // load at end of each pixel period
@@ -57,7 +95,7 @@ for (i = 0; i < NUM_CHANNELS; i++) begin : g_ser
         .D0   (shift[0]),     // bit on rising edge
         .D1   (shift[1]),     // bit on falling edge
         .SCLK (clk_pixel_x5),
-        .RST  (reset)
+        .RST  (rst5)
     );
 end
 endgenerate
@@ -68,7 +106,7 @@ endgenerate
 logic [9:0] clk_shift;
 
 always_ff @(posedge clk_pixel_x5) begin
-    if (reset)
+    if (rst5)
         clk_shift <= 10'b0;
     else if (bit_cnt == 3'd4)
         clk_shift <= 10'b0000011111;
@@ -81,7 +119,7 @@ ODDRX1F u_clk (
     .D0   (clk_shift[0]),
     .D1   (clk_shift[1]),
     .SCLK (clk_pixel_x5),
-    .RST  (reset)
+    .RST  (rst5)
 );
 `endif
    

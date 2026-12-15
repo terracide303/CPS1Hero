@@ -15,7 +15,8 @@ module sysctrl_cps1 (
   output            system_reset,
   output reg        system_type,    // 0 AES, 1 MVS
   output reg        system_video,   // 0 NTSC, 1 PAL
-  output reg  [2:0] system_dip,     // settings, freeplay, freeze
+  output reg  [3:0] system_dip,     // [0] flip (id D), [1] free play (E), [2] service (Z), [3] test mode (T)
+  output reg  [2:0] system_diff,    // difficulty (id L): 0 game default, 1 easiest .. 4 hardest
   output reg        system_fix_en,
   output reg        system_spr_en
 );
@@ -45,7 +46,7 @@ always @(posedge clk) begin
     state <= 4'd0; leds <= 2'b00;
     main_reset <= 1'b1; main_reset_timeout <= 27'd100_000_000; // ~2 s @ 48 MHz or until MCU releases
     buttons_irq_enable <= 1'b1; int_ack <= 8'h00; coldboot <= 1'b1; sys_int <= 1'b1;
-    system_type <= 1'b0; system_video <= 1'b0; system_dip <= 3'b010;   // CPS1 port: free play ON by default
+    system_type <= 1'b0; system_video <= 1'b0; system_dip <= 4'b0010; system_diff <= 3'd0;   // CPS1 port: free play ON by default
     system_fix_en <= 1'b1; system_spr_en <= 1'b1;
   end else begin
     buttonsD <= buttons; buttonsD2 <= buttonsD;
@@ -78,6 +79,8 @@ always @(posedge clk) begin
             if (id == "D") system_dip[0] <= data_in[0];
             if (id == "E") system_dip[1] <= data_in[0];
             if (id == "Z") system_dip[2] <= data_in[0];
+            if (id == "T") system_dip[3] <= data_in[0];
+            if (id == "L") system_diff   <= data_in[2:0];
             if (id == "F") system_fix_en <= data_in[0];
             if (id == "P") system_spr_en <= data_in[0];
           end

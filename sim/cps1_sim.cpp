@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 #include <string>
 #include <map>
@@ -33,8 +34,9 @@ static uint64_t last_frame_cyc = 0;
 static int minx=9999,maxx=0;
 static uint64_t n_main=0,n_ram=0,n_scr=0,n_snd=0,n_mok=0; static int pm=0,pr=0,ps=0,pn=0,pk=0; static unsigned last_main=0; static unsigned maxmain=0;
 
+static std::string snap_prefix = "frame_";
 static void save_frame(int w, int h) {
-    char name[512]; snprintf(name, sizeof name, "%s/frame_%04d.ppm", outdir.c_str(), frames);
+    char name[512]; snprintf(name, sizeof name, "%s/%s%04d.ppm", outdir.c_str(), snap_prefix.c_str(), frames);
     FILE *f = fopen(name, "wb"); if(!f) return;
     fprintf(f, "P6\n%d %d\n255\n", w, h);
     for(int y=0;y<h;y++) fwrite(&fb[y*512*3], 3, w, f);
@@ -118,24 +120,28 @@ int main(int argc, char **argv) {
     while( top->init && guard++ < 400000 ) step_clk36();
     fprintf(stderr, "sdram init done after %d clk36 cycles\n", guard);
     for(int i=0;i<200;i++) step_clk36();
-    // download
+    auto strip_trailer=[&](std::vector<uint8_t>& r){ // the board's loader keeps the last 64 bytes of a container back (metadata trailer)
+        if(r.size()>64 && !memcmp(&r[r.size()-64],"CPS1META",8)){ fprintf(stderr,"trailer found: name '%.40s'; DIP defaults %02x %02x %02x\n",(char*)&r[r.size()-40],r[r.size()-54],r[r.size()-53],r[r.size()-52]); r.resize(r.size()-64); } };
+    strip_trailer(rom);
+    // download of one container (what rom_loader_sd + the companion do on the board); r is the byte stream WITHOUT the trailer
+    auto do_load=[&](std::vector<uint8_t>& r){
     int load_gap = getenv("LOAD_GAP") ? atoi(getenv("LOAD_GAP")) : 32;
     fprintf(stderr, "download pacing: %d clk_cpu cycles per byte\n", load_gap);
     top->ioctl_rom = 1;
     for(int i=0;i<20;i++) step_clk36();
-    for(size_t i=0;i<rom.size();i++) {
-        top->ioctl_addr = i; top->ioctl_dout = rom[i]; top->ioctl_wr = 1;
+    for(size_t i=0;i<r.size();i++) {
+        top->ioctl_addr = i; top->ioctl_dout = r[i]; top->ioctl_wr = 1;
         step_clk36();
         top->ioctl_wr = 0;
         for(int k=0;k<load_gap-1;k++) step_clk36();        // load_gap clk_cpu cycles per byte (rom_loader_sd: gap+1)
-        if( (i & 0x3ffff)==0 ) fprintf(stderr, "download %zu/%zu\n", i, rom.size());
+        if( (i & 0x3ffff)==0 ) fprintf(stderr, "download %zu/%zu\n", i, r.size());
     }
     for(int i=0;i<2000;i++) step_clk36();
     top->ioctl_rom = 0;
     { // compare SDRAM contents with the container: main (bank0 @0), audiocpu (bank0 @0x380000 words), oki (bank1 @0), gfx (bank3 @0)
-      auto rd16=[&](size_t off){ return (rom[off]<<8)|rom[off+1]; };
-      auto rdle=[&](size_t off){ return (rom[off+1]<<8)|rom[off]; };
-      unsigned s1=(rom[0]|rom[1]<<8)<<10, s2=(rom[2]|rom[3]<<8)<<10, s3=(rom[4]|rom[5]<<8)<<10;
+      auto rd16=[&](size_t off){ return (r[off]<<8)|r[off+1]; };
+      auto rdle=[&](size_t off){ return (r[off+1]<<8)|r[off]; };
+      unsigned s1=(r[0]|r[1]<<8)<<10, s2=(r[2]|r[3]<<8)<<10, s3=(r[4]|r[5]<<8)<<10;
       fprintf(stderr,"regions snd %x oki %x gfx %x\n", s1,s2,s3);
       struct {const char*n;int bank;size_t w0;size_t off;} t[]={{"main",0,0,64},{"snd",0,0x380000,64+s1},{"oki",1,0,64+s2},{"gfx",3,0,64+s3}};
       { size_t nbad=0; for(size_t k=0;k<0x80000;k++){ unsigned w=model->read_word(0,k); unsigned e=rdle(64+2*k); if(w!=e){ if(nbad<10) fprintf(stderr,"SDRAM main mismatch byte addr %06zx got %04x expected %04x\n",2*k,w,e); nbad++; } } fprintf(stderr,"main region full compare: %zu bad words\n",nbad); }
@@ -144,9 +150,27 @@ int main(int argc, char **argv) {
     }
     for(int i=0;i<2000;i++) step_clk36();
     fprintf(stderr, "download done, busy=%d; releasing game reset\n", top->dwnld_busy);
+    };
+    do_load(rom);
     top->game_rst = 0;
     frames = 0; maxx = 0;
     uint64_t t0 = cyc;
+    int reload_at = getenv("RELOAD_AT") ? atoi(getenv("RELOAD_AT")) : -1;
+    std::vector<uint8_t> rom2;
+    if( reload_at > 0 ) {
+        while( frames < reload_at && (cyc - t0) < 72000000ULL*60 ) step_clk36();
+        // second game: select another container while the first one runs; same sequence as the board (game_rst while loading, new download)
+        const char* f2 = getenv("RELOAD_FILE") ? getenv("RELOAD_FILE") : argv[1];
+        FILE *rf2 = fopen(f2, "rb"); if(!rf2) { perror("reload container"); return 1; }
+        { uint8_t b[65536]; size_t n; while((n=fread(b,1,sizeof b,rf2))>0) rom2.insert(rom2.end(), b, b+n); fclose(rf2); }
+        strip_trailer(rom2);
+        fprintf(stderr, "RELOAD at frame %d with %s (%zu bytes)\n", frames, f2, rom2.size());
+        top->game_rst = 1;
+        for(int i=0;i<2000;i++) step_clk36();
+        g_rom = &rom2;
+        do_load(rom2);
+        top->game_rst = 0; frames = 0; maxx = 0; snap_prefix = "r2_"; t0 = cyc;
+    }
     while( frames < want_frames && (cyc - t0) < 72000000ULL*60 ) step_clk36();
     fprintf(stderr, "PROBE main words %04x %04x %04x %04x | Z80 bytes %02x %02x %02x %02x | obj %08x\n", pv_main[0],pv_main[1],pv_main[2],pv_main[3],pv_snd[0],pv_snd[1],pv_snd[2],pv_snd[3],pv_obj);
     fprintf(stderr, "ROM reads checked %llu bad %llu\n",(unsigned long long)rom_chk,(unsigned long long)rom_bad);
