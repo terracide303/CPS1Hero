@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Testbench of the CPS1 direct-mode SD loader (src/ecp5/companion/cps1_sdload.sv = sd_card + cps1_sd_direct + rom_loader_sd) with
 //   * sim/sdcard_model.v   : 4-bit SDHC card (sd_card.v / sd_rw.v run their real init and CMD17 sequences against it)
 //   * a firmware model     : sends SDC cmd 4 (inserted) and cmd 6 (direct start), or translates sectors on the IRQ (no cmd 6), or

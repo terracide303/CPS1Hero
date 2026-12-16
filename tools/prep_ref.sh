@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build ref/patched/ from the pinned upstream clones in ref/ (nothing from upstream is committed).
 # Patches are small and stored here as sed commands:
 #  - fx68k.sv: non-blocking assignments in an initial block (slang rejects them)

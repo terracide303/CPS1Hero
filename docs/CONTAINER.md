@@ -1,5 +1,8 @@
 # The .cps1 container format
 
+> User guides (install, menu, controls, games, FAQ) are in [CPS1Hero-Release](https://github.com/terracide303/CPS1Hero-Release). This page is the format specification of the `.cps1` file.
+
+
 A `.cps1` file is what a MiSTer would download for a jtcps1 `.mra` (`<rom index="0">`), plus a 64-byte metadata trailer that this port adds.
 It is produced by `tools/make_cps1.py` from your own MAME romset zip and contains game data: keep it out of git, put it on the SD card.
 

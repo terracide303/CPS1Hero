@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """check_contiguous.py - is a file on a FAT32 SD card one contiguous run of sectors? (read only)
 
-The CPS1 direct-mode loader (docs/DIRECTLOAD.md) is fast when the RP2350 can tell the FPGA the start sector of the .cps1 file once
+The CPS1 direct-mode loader (docs/dev/DIRECTLOAD.md) is fast when the RP2350 can tell the FPGA the start sector of the .cps1 file once
 (SDC cmd 6). That is only possible when all clusters of the file follow each other. Otherwise the FPGA asks the RP2350 to translate
 every sector (slower but still works).
 

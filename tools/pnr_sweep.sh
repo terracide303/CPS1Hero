@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # usage: tools/pnr_sweep.sh <builddir> <json> <lpf> <tag> <seed...>   (max 3 seeds in parallel, nice 10)
 # Writes <builddir>/<tag>_s<seed>.{log,cfg}; prints the summary line per seed.
 B=$1; J=$2; L=$3; T=$4; shift 4

@@ -12,7 +12,7 @@ module rom_loader_sd (
 	input         data_avail,
 	input   [7:0] data,
 	output reg    data_strobe,
-	// direct-mode additions (docs/DIRECTLOAD.md). fast=1: the byte source is the FPGA's own SD reader, bytes are paced
+	// direct-mode additions (docs/dev/DIRECTLOAD.md). fast=1: the byte source is the FPGA's own SD reader, bytes are paced
 	// by 8 clk48 plus the busy flag of jtframe_dwnld (clk96 domain) instead of a fixed 32 clk48. abort: drop the running load.
 	input         fast,
 	input         wr_busy,

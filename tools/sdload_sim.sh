@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Direct-mode SD loader testbench (iverilog). usage: tools/sdload_sim.sh [extra iverilog -D flags]
 # iverilog cannot take paths with spaces (External II), so the sources are copied to /tmp/ext2tmp/sdload_src first.
 set -e

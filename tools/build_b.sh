@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Stage B: synthesise the full CPS1 top (core + SDRAM + companion + HDMI) with yosys (slang) for the ECP5-45F.
 # usage: [CLKDEF=.. MCLK=..] tools/build_b.sh [outdir]   (default build/b)
 set -e

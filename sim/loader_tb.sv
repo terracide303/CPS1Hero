@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Testbench for rom_loader_sd: sends two images in a row (second game after the first) and checks the trailer handling.
 // run: iverilog -g2012 -o loader_tb sim/loader_tb.sv src/ecp5/companion/rom_loader_sd.sv && vvp loader_tb
 `timescale 1ns/1ps

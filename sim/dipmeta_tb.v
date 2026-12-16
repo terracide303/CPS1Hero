@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 module tb;
 reg ok=1; reg [7:0] a=8'hff,b=8'hf4,c=8'h9f,fp=8'hC8,fl=8'hD0,df=8'hA2,ts=8'hDC,d1=7,d2=5,d3=2,d4=0;
 reg frp=0,flp=0,svc=0,tst=0; reg [2:0] dif=0; wire [23:0] dsw; wire sn,tn;

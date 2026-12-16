@@ -1,4 +1,7 @@
 # Inputs, OSD and DIP defaults (CPS1 port)
+
+> User guide for the controls: [CONTROLS.md in CPS1Hero-Release](https://github.com/terracide303/CPS1Hero-Release/blob/main/docs/CONTROLS.md). This page is the developer reference (how the Companion report is decoded).
+
 Pad (USB, through the FPGA-Companion; SNES-like pads report buttons 1-4 in the joystick byte and L, R, Select, Start in the "extra buttons" byte, per Companion `hid.c`):
 - D-pad = joystick; button 1..4 = fire 1..4; L = fire 5; R = fire 6 (Final Fight: attack = fire 1, jump = fire 2; SF2-style games use all six).
 - Start = 1P/2P start (pad 1 / pad 2); Select = coin 1 / coin 2; **Select+Start = open the OSD** (it also gives a coin and a start pulse, harmless in free play).

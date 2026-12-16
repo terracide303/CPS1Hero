@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build the Verilator simulation of cps1_core (72/36 MHz variant) + C++ harness. usage: tools/sim_build.sh [outdir]
 set -e
 export PATH=/tmp/ext2tmp/oss/bin:/Volumes/External\ II/tools/oss-cad-suite/bin:$PATH TMPDIR=/tmp/ext2tmp DYLD_LIBRARY_PATH=/tmp/ext2tmp/oss/lib

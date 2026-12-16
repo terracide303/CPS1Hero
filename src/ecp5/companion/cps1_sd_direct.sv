@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // cps1_sd_direct.sv - the FPGA reads the .cps1 container from the SD card itself ("direct mode", as PCEHero / Minimig / Atari cores).
-// See docs/DIRECTLOAD.md.
+// See docs/dev/DIRECTLOAD.md.
 //
 // The RP2350 mounts the file as DRIVE 0 (cps1.xml <fileselector index="0">): SDC cmd 4 (inserted, size) and, when the file is one
 // contiguous run of sectors, SDC cmd 6 (start sector). This module then asks sd_card.v for sector 0..N-1 of drive 0 (rstart[0] /

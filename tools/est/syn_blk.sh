@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # usage: syn_blk.sh top [defines...] -> yosys synth_ecp5 stat for one block of the CPS1 core (estimate only)
 export PATH=/tmp/ext2tmp/oss/bin:$PATH TMPDIR=/tmp/ext2tmp DYLD_LIBRARY_PATH=/tmp/ext2tmp/oss/lib
 cd /tmp/ext2tmp/cps1/est

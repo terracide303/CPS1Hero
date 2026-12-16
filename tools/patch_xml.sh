@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Put a changed cps1.xml into a built bitstream without place-and-route (the menu ROM is an init-BRAM, 1024x8 after padding;
 # the gzip must still fit XML_GZIP_LEN bytes, see tools/mkxml.sh). Usage: tools/patch_xml.sh old.xml in.bit out.bit
 # Needs oss-cad-suite on PATH and TRELLIS_DB (default /tmp/ext2tmp/oss/share/trellis/database). ecppack flags as in README.

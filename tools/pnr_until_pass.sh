@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # usage: tools/pnr_until_pass.sh <builddir> <lpf> <tag> <first_seed> <last_seed> : one seed at a time (nice 19), stops at the first seed with clk_hi >= 80 MHz
 B=$1; L=$2; T=$3
 for s in $(seq $4 $5); do

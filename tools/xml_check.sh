@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Parse cps1_xml.hex (gzip, as the core serves it) with the real FPGA-Companion puff + xml + config code on the host
 # and list the root menu. Usage: tools/xml_check.sh [path to FPGA-Companion/src]
 S=${1:-/Volumes/External\ II/tools/FPGA-Companion/src}

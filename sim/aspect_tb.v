@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // iverilog test of the 4:3 phase accumulator of cps1_video: 597 output pixels from 384 input pixels, every input pixel used, widths 1..2
 module tb; reg clk=0; always #1 clk=~clk;
 localparam XL=85, XW=597;

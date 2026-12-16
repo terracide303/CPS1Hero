@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // run: for o in 0 1 2 3; do iverilog -g2012 -DLATTICE -P tb.OFFSET=$o -o t$o sim/serializer_tb.sv src/ecp5/hdmi/serializer.sv; vvp t$o; done  (phase of the pixel clock vs the x5 clock; module mon prints the load distance)
 `timescale 1ps/1ps
 module ODDRX1F(input D0, D1, SCLK, RST, output reg Q);

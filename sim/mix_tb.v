@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // iverilog test of cps1_mix: unity = old sum (saturated), gain scaling, mute, saturation at x2.
 module tb;
 reg clk = 0; always #1 clk = ~clk;

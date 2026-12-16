@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # cps1.xml -> gzip -9n -> one hex byte per line (cps1_xml.hex, git-ignored).
 # The hex is padded with 00 up to XML_GZIP_LEN of tools/build_b.sh (the firmware reads the gzip stream and ignores
 # trailing bytes), so the menu ROM keeps its size and a changed menu can be patched into a built bitstream with ecpbram.

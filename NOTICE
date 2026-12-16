@@ -1,10 +1,71 @@
-cps1-ecp5-45f - port of the Capcom CPS1 FPGA core to the Lattice ECP5 LFE5U-45F (Icepi Zero 45F)
+CPS1Hero - port of the Capcom CPS1 FPGA core (Jotego's jtcps1) to the Lattice ECP5 LFE5U-45F (Icepi Zero 45F)
+(this repository was called cps1-ecp5-45f until 2026-12-16)
 
 This project is a derivative work and is licensed GPL-3.0-or-later (see LICENSE).
-No upstream source is stored in this repository; it is fetched into ref/ (git-ignored)
-at the commits listed in docs/PLAN.md. Where files derived from upstream are added
-later, their SPDX/copyright headers are kept.
+No upstream source is stored in this repository: tools/fetch_ref.sh fetches it into ref/ (git-ignored) at the
+commits listed below (they are also in docs/dev/PLAN.md), and tools/prep_ref.sh builds small patched copies in
+ref/patched/ (the patches are the sed-style edits inside prep_ref.sh; nothing patched is committed).
+Where files derived from upstream are added to this repository, their SPDX/copyright headers are kept.
 
+Credits are in CREDITS.md. How this project was made (AI disclosure): AI-DISCLOSURE.md.
+
+----------------------------------------------------------------------------------------------------
+Third-party components and their licences (checked 2026-12-16 against the upstream repositories)
+----------------------------------------------------------------------------------------------------
+How used: FETCHED = not in this repository, fetched at build time. IN TREE = copied into this repository.
+
+component                         how       commit / version     licence (upstream)              GPL-3.0-or-later compatible
+--------------------------------  --------  -------------------  ------------------------------  ---------------------------
+jotego/jtcores: cores/cps1,       FETCHED   63c5164 (2026-12-14) GPL-3.0 (LICENSE; SPDX headers  yes (same licence)
+  modules/jtframe                                                GPL-3.0-or-later, Jose Tejada
+                                                                 Gomez, Andrea Bogazzi)
+jotego/jt51 (YM2151)              FETCHED   2ca6601              GPL-3.0                         yes
+jotego/jt6295 (OKI MSM6295)       FETCHED   f55e8e2              GPL-3.0                         yes
+jotego/jteeprom (93C46)           FETCHED   72a28e3              GPL-3.0                         yes
+ijor/fx68k (MC68000)              FETCHED   0602ee4              GPL-3.0 (Jorge Cwik)            yes
+T80 / T80s (Z80), inside jtframe  FETCHED   T80 v0242            BSD-3-Clause-style (Daniel      yes (permissive; text in
+  modules/jtframe/hdl/cpu/t80                                    Wallner); text in the file      licenses/BSD-3-Clause-T80-
+                                                                 header                          Wallner.txt)
+jotego/jtbin MRA files            READ BY   (any)                the repository has no licence   n/a: read at conversion time,
+  (tools/make_cps1.py --mra)      THE TOOL                       file (binary release repo);     never copied into this repository
+                                                                 the MRAs hold no game data
+hdl-util/hdmi (Sameer Puri):      IN TREE   2019 code, via       MIT OR Apache-2.0 (the repo     yes (MIT chosen; text in
+  src/ecp5/hdmi/*, neo_video.sv,            NanoMig / Neo Geo    has LICENSE-MIT and             licenses/MIT-hdl-util-
+  hdmi_cps1.sv, hdmi_neo.sv                 port                 LICENSE-APACHE)                 hdmi.txt)
+MiSTle-Dev / harbaum:             IN TREE   via the Neo Geo      GPL-3.0 is what MiSTle-Dev's    yes IF GPL-3.0. OPEN POINT:
+  src/ecp5/companion/{mcu_spi,              ECP5 port (sibling   own cores that include these     NanoMig and MiSTeryNano have no
+  sd_card, sd_rw, sdcmd_ctrl,               project              files (MiniMig, snescore)       LICENSE file and no licence
+  osd_u8g2, rom_loader_sd,                  neogeo-ecp5-45f)     publish them under; the         header in these files; see
+  sysctrl_neo, hid_neo}.v                                        upstream NanoMig and            docs/dev/PUBLISH-AUDIT.md
+                                                                 MiSTeryNano repos themselves    section 3
+                                                                 have no licence file
+MiSTle-Dev/snescore:              IN TREE   copied unchanged     GPL-3.0 (snescore LICENSE)      yes
+  src/ecp5/companion/sector_dpram.v         via the 68KHero repo
+FPGA-Companion (RP2350 firmware)  NOT IN    (any recent build)   Apache-2.0                      yes (Apache-2.0 is compatible
+                                  TREE                                                           with GPL-3.0); only talked to
+                                                                                                 over SPI, never linked
+CRT-Lite beam kernel:             IN TREE   CRTLiteTN 0ea1f2b    GPL-3.0-or-later (same author   yes
+  src/ecp5/crt/crt_lite_px.v                via PCEHero            as this repository)
+src/top/dp16kd_stub.v             IN TREE   -                    ISC (SPDX header): a black-box  yes (permissive)
+                                                                 declaration of the ECP5 DP16KD
+                                                                 primitive, interface as in
+                                                                 Yosys' cells_sim.v (ISC)
+retrodojo-co/TANGFPGA             NOT USED  r32 prerelease       repo LICENSE ("all rights       no code taken; read for ideas
+                                                                 reserved") covers only its      and comparison only. If code
+                                                                 own docs and branding; its RTL  is ever taken: keep the
+                                                                 files carry GPL-3.0-or-later    headers (the file-level licence
+                                                                 SPDX headers (our review of     is what counts)
+                                                                 2026-12-14, docs/dev/PLAN.md)
+
+All other files in src/, sim/ and tools/ are written for this project (with Claude, see AI-DISCLOSURE.md)
+and are GPL-3.0-or-later.
+
+(The TANGFPGA licence is per file, not in its top-level LICENSE; see the table.)
+(Earlier versions of this NOTICE said the HDMI licence was "to be confirmed": it is MIT OR Apache-2.0, confirmed.)
+
+----------------------------------------------------------------------------------------------------
+Original credits text (kept)
+----------------------------------------------------------------------------------------------------
 Credits
 - Jose Tejada Gomez (jotego): jtcores / jtcps1 / jtframe, jt51 (YM2151), jt6295 (OKI MSM6295),
   jteeprom. GPL-3.0-or-later. https://github.com/jotego/jtcores
@@ -13,8 +74,8 @@ Credits
 - Daniel Wallner and contributors: T80 Z80 core as used in jtframe (T80s.v).
 - retrodojo-co (TANGFPGA, Tang Nano 20K CPS1 port, GPL-3.0-or-later): used as a reference and
   for comparison only, ideas only; no code taken.
-- hdl-util/hdmi by Sameer Puri (upstream licence MIT/Apache-2.0, to be confirmed): HDMI/TMDS
-  encoder, as already used in the sibling Neo Geo ECP5 project.
+- hdl-util/hdmi by Sameer Puri (MIT OR Apache-2.0): HDMI/TMDS encoder, as already used in the sibling
+  Neo Geo ECP5 project.
 - MiSTle / FPGA-Companion (RP2350 companion protocol) authors, as in the sibling cores.
 
 Files copied unchanged from the sibling project terracide303 neogeo-ecp5-45f (src/ecp5/): companion/ (mcu_spi, sd_card, sd_rw,

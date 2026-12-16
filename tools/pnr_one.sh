@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # usage: tools/pnr_one.sh <builddir> <json> <lpf> <tag> <seed>   - ONE nextpnr seed (about 1.5 GB), nice 19. Never run two at once (owner's 8 GB Mac).
 B=$1; J=$2; L=$3; T=$4; s=$5
 export PATH=/tmp/ext2tmp/oss/bin:$PATH TMPDIR=/tmp/ext2tmp DYLD_LIBRARY_PATH=/tmp/ext2tmp/oss/lib

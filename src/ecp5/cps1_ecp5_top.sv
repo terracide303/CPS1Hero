@@ -98,7 +98,7 @@ hid_cps1 hid (.clk(clk_lo), .reset(rst_lo), .clr(osd_vis),
 	.db9_port(db9_joy0), .irq(hid_int), .iack(int_ack[1]),
 	.p1(hid_p1), .p2(hid_p2), .start1(hid_start1), .start2(hid_start2), .coin1(hid_coin1), .coin2(hid_coin2), .menu_combo(hid_menu));
 
-// SD card + container loader: direct mode (the FPGA reads the SD card itself, docs/DIRECTLOAD.md) with the RP2350 image FIFO as fallback
+// SD card + container loader: direct mode (the FPGA reads the SD card itself, docs/dev/DIRECTLOAD.md) with the RP2350 image FIFO as fallback
 wire sdcmd_o, sdcmd_oe, sdcmd_i; wire [3:0] sddat_o, sddat_i; wire sddat_oe;
 wire [31:0] sd_img_size_lo;
 wire        rom_selection_strobe, rom_data_available, rom_accepted, rom_data_strobe, use_direct;

@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Phase 2A: synthesise the CPS1 core + SDRAM controller top with yosys (slang) for the ECP5-45F.
 # usage: tools/build_a.sh [outdir]   (default build/a)
 set -e

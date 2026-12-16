@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 `timescale 1ps/1ps
 // iverilog test of cps1_lines: four line banks, three taps, plain path alignment against the CRT-Lite kernel latency.
 // Source pixel (line L, x): R = {(L+1)[2:0], (L+1)[5:3], 2'b0}, G = {(L+1)[7:6], x[8:6], 2'b0 ...}, B = {x[5:0], 2'b0}. Expect at HDMI (cx,cy): own line = cy>>1.
