@@ -20,6 +20,11 @@ module sysctrl_cps1 (
   output reg        system_auto,    // id U: autoload: a game mounted at boot (default.cps1 / cps1.ini) starts without being picked
   output reg        system_aspect,  // id A: 0 fill 16:9, 1 4:3
   output reg  [2:0] system_diff,    // difficulty (id L): 0 game default, 1 easiest .. 4 hardest
+  output reg        system_scan,    // id C: 1 = CRT-Lite scanlines
+  output reg  [5:0] system_vol_main, system_vol_fm, system_vol_oki,   // ids M, Y, K: mixer gains 0..32, 16 = unity
+  output reg        system_swap,    // id W: swap pad 1 / pad 2
+  output reg  [1:0] system_turbo,   // id B: 0 off, 1..3 = fire 1..3 turbo
+  output reg        system_trate,   // id H: 0 slow, 1 fast
   output reg        system_fix_en,
   output reg        system_spr_en
 );
@@ -51,6 +56,7 @@ always @(posedge clk) begin
     buttons_irq_enable <= 1'b1; int_ack <= 8'h00; coldboot <= 1'b1; sys_int <= 1'b1;
     system_type <= 1'b0; system_video <= 1'b0; system_dip <= 4'b0010; system_diff <= 3'd0; system_aspect <= 1'b0; system_go <= 1'b0; system_auto <= 1'b0;   // CPS1 port: free play ON by default
     system_fix_en <= 1'b1; system_spr_en <= 1'b1;
+    system_scan <= 1'b0; system_vol_main <= 6'd16; system_vol_fm <= 6'd16; system_vol_oki <= 6'd16; system_swap <= 1'b0; system_turbo <= 2'd0; system_trate <= 1'b0;
   end else begin
     buttonsD <= buttons; buttonsD2 <= buttonsD;
     if (main_reset_timeout) begin
@@ -87,6 +93,13 @@ always @(posedge clk) begin
             if (id == "G") system_go <= data_in[0];
             if (id == "U") system_auto <= data_in[0];
             if (id == "L") system_diff   <= data_in[2:0];
+            if (id == "C") system_scan <= data_in[0];
+            if (id == "M") system_vol_main <= (data_in > 8'd32) ? 6'd32 : data_in[5:0];
+            if (id == "Y") system_vol_fm   <= (data_in > 8'd32) ? 6'd32 : data_in[5:0];
+            if (id == "K") system_vol_oki  <= (data_in > 8'd32) ? 6'd32 : data_in[5:0];
+            if (id == "W") system_swap <= data_in[0];
+            if (id == "B") system_turbo <= data_in[1:0];
+            if (id == "H") system_trate <= data_in[0];
             if (id == "F") system_fix_en <= data_in[0];
             if (id == "P") system_spr_en <= data_in[0];
           end

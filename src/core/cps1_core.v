@@ -28,6 +28,7 @@ module cps1_core #(parameter CLKCPU_KHZ=`CPS1_CLKCPU_KHZ)(
     output        LHBL, LVBL, HS, VS,
     // audio
     output signed [15:0] snd_l, snd_r,
+    input         [5:0]  vol_main, vol_fm, vol_oki,   // mixer gains (OSD): 0..32, 16 = unity
     // player controls
     input  [ 3:0] cab_1p, coin,
     input  [ 9:0] joystick1, joystick2,
@@ -167,17 +168,10 @@ jtcps1_game u_game(
     .star1_data( star1_data ), .star1_cs( star1_cs ), .star1_addr( star1_addr ), .star1_ok( star1_ok )
 );
 
-// ---------------- simplified audio mix (instead of jtframe_rcmix) ----------------
-// FM full scale + PCM sign-extended x2; saturating. Real board gains/filters come later.
-wire signed [16:0] mix_l = {fm_l[15],fm_l} + {{2{pcm[13]}},pcm,1'b0};
-wire signed [16:0] mix_r = {fm_r[15],fm_r} + {{2{pcm[13]}},pcm,1'b0};
-function signed [15:0] sat(input signed [16:0] v);
-    sat = (v[16]!=v[15]) ? {v[16],{15{~v[16]}}} : v[15:0];
-endfunction
+// ---------------- simplified audio mix (instead of jtframe_rcmix): cps1_mix.v ----------------
 assign dbg_cen_fm = cen_fm, dbg_cen_fm2 = cen_fm2, dbg_cen_oki = cen_oki;
 assign dbg_fm_l = fm_l, dbg_fm_r = fm_r, dbg_pcm = pcm;
-assign snd_l = sat(mix_l);
-assign snd_r = sat(mix_r);
+cps1_mix mix (.clk(clk), .fm_l(fm_l), .fm_r(fm_r), .pcm(pcm), .vol_main(vol_main), .vol_fm(vol_fm), .vol_oki(vol_oki), .snd_l(snd_l), .snd_r(snd_r));
 
 // ---------------- download ----------------
 // BALUT_MAP: header table = [audiocpu, oki, gfx] start offsets (1 kB units, reverse byte order).

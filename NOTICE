@@ -21,3 +21,5 @@ Files copied unchanged from the sibling project terracide303 neogeo-ecp5-45f (sr
 sdcmd_ctrl, osd_u8g2, rom_loader_sd, sysctrl_neo, hid_neo: from MiSTle / FPGA-Companion / NanoMig, GPL-3.0), hdmi/ and
 neo_video.sv (hdl-util/hdmi by Sameer Puri, licence MIT/Apache-2.0; NanoMig tmds/serializer). They are adapted in later commits;
 each adaptation is a new file next to the original.
+
+src/ecp5/crt/crt_lite_px.v (CRT-Lite beam kernel) is vendored unchanged from the owner's PCEHero / CRTLiteTN (GPL-3.0-or-later like this repo).

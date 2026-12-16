@@ -67,7 +67,7 @@ mcu_spi mcu (.clk(clk_lo), .reset(rst_lo),
 
 wire [7:0] int_ack;
 wire hid_int, sdc_int;
-wire sys_reset_osd, sys_type_u, sys_video_u, sys_fix_u, sys_spr_u;
+wire sys_reset_osd, sys_type_u, sys_video_u, sys_fix_u, sys_spr_u, sys_scan_u, sys_swap_u, sys_trate_u; wire [5:0] sys_vm_u, sys_vf_u, sys_vo_u; wire [1:0] sys_turbo_u;
 wire [3:0] sys_dip_u; wire [2:0] sys_diff_u; wire sys_aspect_u, sys_go_u, sys_auto_u;
 wire [9:0] hid_p1, hid_p2;
 wire hid_coin1, hid_coin2, hid_start1, hid_start2, hid_menu;
@@ -87,6 +87,7 @@ sysctrl_cps1 sysctrl (.clk(clk_lo), .reset(rst_lo),
 	.int_out_n(spi_irqn_w), .int_in({4'b0000, sdc_int, 1'b0, hid_int, 1'b0}), .int_ack(int_ack),
 	.buttons({osd_btn, ~reset_n}), .leds(),
 	.system_reset(sys_reset_osd), .system_type(sys_type_u), .system_video(sys_video_u), .system_dip(sys_dip_u), .system_diff(sys_diff_u), .system_aspect(sys_aspect_u), .system_go(sys_go_u), .system_auto(sys_auto_u),
+	.system_scan(sys_scan_u), .system_vol_main(sys_vm_u), .system_vol_fm(sys_vf_u), .system_vol_oki(sys_vo_u), .system_swap(sys_swap_u), .system_turbo(sys_turbo_u), .system_trate(sys_trate_u),
 	.system_fix_en(sys_fix_u), .system_spr_en(sys_spr_u));
 
 // DB9 joysticks (active low on pins) -> {fire2,fire,up,down,left,right}
@@ -157,9 +158,17 @@ wire pxl2_cen = pc==4'd0 || pc==PXL_MID;
 
 // ---------------- player inputs ----------------
 // hid_cps1 outputs {btn6..btn1, up, down, left, right} active high = jtframe joystick order; the core wants them active low
-wire [9:0] joy1 = ~hid_p1, joy2 = ~hid_p2;
-wire [3:0] cab_1p = ~{2'b00, hid_start2, hid_start1};
-wire [3:0] coin   = ~{2'b00, hid_coin2, hid_coin1 | ~user_n};
+// OSD Controller page: swap pads (pad, start and coin), turbo fire (fire 1..3 pulsed while held; both players), rate slow ~9.5 Hz / fast ~19 Hz
+reg [21:0] turbo_cnt = 0; always @(posedge clk_lo) turbo_cnt <= turbo_cnt + 1'd1;
+wire turbo_ph = sys_trate_u ? turbo_cnt[20] : turbo_cnt[21];
+wire [9:0] pa1 = sys_swap_u ? hid_p2 : hid_p1, pa2 = sys_swap_u ? hid_p1 : hid_p2;
+// pad bits {btn6..btn1 = 9:4, up, down, left, right = 3:0}: the turbo button is gated by the phase, everything else passes
+wire [9:0] tg = {3'b111, (sys_turbo_u == 2'd3) ? turbo_ph : 1'b1, (sys_turbo_u == 2'd2) ? turbo_ph : 1'b1, (sys_turbo_u == 2'd1) ? turbo_ph : 1'b1, 4'b1111};
+wire [9:0] joy1 = ~(pa1 & tg), joy2 = ~(pa2 & tg);
+wire c_start1 = sys_swap_u ? hid_start2 : hid_start1, c_start2 = sys_swap_u ? hid_start1 : hid_start2;
+wire c_coin1 = sys_swap_u ? hid_coin2 : hid_coin1, c_coin2 = sys_swap_u ? hid_coin1 : hid_coin2;
+wire [3:0] cab_1p = ~{2'b00, c_start2, c_start1};
+wire [3:0] coin   = ~{2'b00, c_coin2, c_coin1 | ~user_n};
 // DIP switches: Final Fight MRA defaults ff,f4,9f (DSWA, DSWB, DSWC) with the OSD options applied:
 // "Free Play" (DSWC bit 2, active low) and "Flip Screen" (DSWC bit 4, active low).
 wire dip_freeplay = sys_dip_u[1], dip_flip_osd = sys_dip_u[0];
@@ -197,7 +206,7 @@ end endgenerate
 cps1_core core(
 	.rst(rst_mem), .game_rst(game_rst), .clk(clk_hi), .clk_cpu(clk_lo), .clk_dq(clk_dq), .pxl_cen(pxl_cen), .pxl2_cen(pxl2_cen),
 	.red(R), .green(G), .blue(B), .LHBL(LHBL), .LVBL(LVBL), .HS(HS), .VS(VS),
-	.snd_l(snd_l), .snd_r(snd_r),
+	.snd_l(snd_l), .snd_r(snd_r), .vol_main(sys_vm_u), .vol_fm(sys_vf_u), .vol_oki(sys_vo_u),
 	.cab_1p(cab_1p), .coin(coin), .joystick1(joy1), .joystick2(joy2),
 	.service(svc_n), .dip_pause(1'b1), .dip_test(tst_n),
 	.dipsw(dipsw),
@@ -218,7 +227,7 @@ wire [31:0] v_nz_last; wire [23:0] v_rgb_or; wire [17:0] v_q_or; wire [15:0] v_v
 // ---------------- video out ----------------
 wire clk_pix, clk_x5, vid_locked;
 pll_vid27 pllv(.clkin(clk), .clkx5(clk_x5), .clkpix(clk_pix), .locked(vid_locked));
-cps1_video video(.aspect43(sys_aspect_u), .clk_core(clk_hi), .test(!loaded || !go_s[1]), .ce_pix(pxl_cen), .ch_left(snd_l), .ch_right(snd_r), .R(R), .G(G), .B(B),
+cps1_video video(.aspect43(sys_aspect_u), .scanlines(sys_scan_u), .clk_core(clk_hi), .test(!loaded || !go_s[1]), .ce_pix(pxl_cen), .ch_left(snd_l), .ch_right(snd_r), .R(R), .G(G), .B(B),
 	.HBlank(~LHBL), .VBlank(~LVBL),
 	.clk_pix(clk_pix), .clk_x5(clk_x5), .rst_n(vid_locked), .clk48(clk_lo), .rst48(rst_lo),
 	.osd_strobe(mcu_osd_strobe), .osd_start(mcu_start), .osd_data(mcu_data_out), .gpdi_dp(gpdi_dp),

@@ -3,6 +3,10 @@
 Capcom CP System 1 arcade games on an Icepi Zero 45F: HDMI video and sound, SD card game loader, USB pads / keyboard / DB9 through the FPGA-Companion (RP2350). The game logic is Jotego's jtcps1 core (jtcores / jtframe, GPL-3.0-or-later; credit: Jose Tejada, https://github.com/jotego/jtcores), ported to the open-source ECP5 toolchain (yosys + nextpnr-ecp5). Licence of this repo: GPL-3.0-or-later (see LICENSE, NOTICE). The repo is private for now.
 The repo never contains ROMs, game images or bitstreams; you convert your own MAME romsets (docs/CONVERTING.md).
 
+## Release notes: beta4 (cps1_beta4.bit)
+New OSD (root: Game / Screen / Mixer / Setup, at most 4 rows per page): **Screen** = CRT scanlines (CRT-Lite from PCEHero), Aspect Fill / 4:3, Flip screen; **Mixer** = Main, FM music, OKI voice (0..32, 16 = normal); **Setup** = Controller (swap pads, turbo fire 1..3, turbo rate), Game options (free play, difficulty, test, service), System (autoload, save settings, reset). Details: docs/INPUTS.md. Beta3 fixes (pad works more than once, OSD labels fit) are included.
+Not tested on the board yet: scanlines, mixer, controller page. Timing: best of 26 nextpnr seeds gives clk_dq 79.54 MHz against the 80 MHz target (every other clock passes); the SDRAM controller is the limit, not the new logic.
+
 ## Release notes: beta2 (cps1_beta2.bit)
 What is new since beta1: OSD option **Aspect (Fill 16:9 / 4:3)** (the HDMI output stays widescreen 768x448; in 4:3 the FPGA draws the black bars and spreads the 384-pixel game picture over 597 pixels); **boot to colour bars** (no game starts at power-up; pick one in the OSD, or turn on **Autoload last game**); converter fixes (see below).
 

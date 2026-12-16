@@ -109,7 +109,7 @@ int main(int argc, char **argv) {
     std::vector<uint8_t> rom; { uint8_t b[65536]; size_t n; while((n=fread(b,1,sizeof b,rf))>0) rom.insert(rom.end(), b, b+n); fclose(rf); }
     int want_frames = atoi(argv[2]); outdir = argv[3]; if(argc>4) dump_every = atoi(argv[4]);
     g_rom = &rom;
-    top = new Vcps1_core; model = new SDRAMModel(9, false);
+    top = new Vcps1_core; top->vol_main = 16; top->vol_fm = 16; top->vol_oki = 16; model = new SDRAMModel(9, false);
     top->rst = 1; top->game_rst = 1; top->cab_1p = 0xf; top->coin = 0xf; top->joystick1 = 0x3ff; top->joystick2 = 0x3ff;
     top->service = 1; top->dip_pause = 1; top->dip_test = 1; top->dipsw = getenv("DIPSW") ? strtoul(getenv("DIPSW"),0,16) : 0x009bf4ff;   // default: free play on
     top->ioctl_rom = 0; top->ioctl_wr = 0; top->ioctl_addr = 0; top->ioctl_dout = 0; top->ioctl_ram = 0;

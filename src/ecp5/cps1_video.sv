@@ -8,6 +8,7 @@ module cps1_video (
 	input         HBlank, VBlank,
 	input         clk_pix, clk_x5, rst_n,
 	input         aspect43,          // OSD: 1 = 4:3 pillarbox (597 of the 768 active pixels, black bars), 0 = fill (pixels doubled)
+	input         scanlines,         // OSD: 1 = CRT-Lite scanlines
 	input         clk48, rst48, osd_strobe, osd_start,
 	input   [7:0] osd_data,
 	output  [3:0] gpdi_dp,
@@ -24,34 +25,17 @@ module cps1_video (
 	output osd_vis,                         // OSD switched on by the firmware (clk48 domain)
 	output [31:0] dbg_tim0, dbg_tim1, dbg_tim2   // HDMI timing check: {lines, pixels per line}, active pixels per frame, {vstart realignments, cy at the last one}
 );
-// ---------------- write side (clk_core) ----------------
-reg [17:0] lbuf [0:1023];   // two banks of 512 pixels (6 bits per colour)
-reg        wbank = 0;
-reg  [8:0] wx = 0;
+// ---------------- debug counters on the game side (clk_core); the line buffers are in cps1_lines ----------------
 reg        hb_d = 1, vb_d = 1;
-reg        vstart_tgl = 0;
 reg [31:0] nz_cnt = 0;
 always @(posedge clk_core) begin
 	if (ce_pix) begin
 		if (!HBlank && !VBlank && (|{R,G,B})) begin nz_cnt <= nz_cnt + 1'd1; dbg_rgb_or <= dbg_rgb_or | {R,G,B}; end
 		if (!VBlank && vb_d) begin dbg_nz_last <= nz_cnt; nz_cnt <= 0; end
 		hb_d <= HBlank; vb_d <= VBlank;
-		if (!HBlank && !VBlank) begin
-			lbuf[{wbank, wx}] <= {R[7:2], G[7:2], B[7:2]};
-			wx <= wx + 1'd1;
-		end
-		if (HBlank && !hb_d) begin   // end of an active line
-			wx <= 0;
-			wbank <= ~wbank;
-		end
-		if (HBlank) wx <= 0;
-		if (!VBlank && vb_d) begin  // frame start (bank restarts at 0)
-			vstart_tgl <= ~vstart_tgl;
-			wbank <= 0;
-			wx <= 0;
-		end
 	end
 end
+wire vstart_tgl;
 
 // ---------------- read side (clk_pix) ----------------
 reg [2:0] vs_sync = 0;
@@ -60,7 +44,7 @@ wire vstart = vs_sync[2] ^ vs_sync[1];
 always @(posedge clk_pix) if (vstart) dbg_vstarts <= dbg_vstarts + 1'd1;
 
 // hdmi_neo counters: cx/cy = pixel being generated now. vstart restarts them so that
-// source frame start == cy 526 (2 lines before active, line-buffer delay)
+// source frame start == cy 520 (4 output lines = 2 game lines before active: the line buffers hold the line above, this line and the line below, see cps1_lines.sv)
 wire [9:0] cx, cy;
 reg [1:0] test_s = 0; always @(posedge clk_pix) test_s <= {test_s[0], test};
 // Start-up of the HDMI transmitter: held in reset until the video PLL has been locked for ~1 ms (27000 pixel clocks), released
@@ -76,34 +60,17 @@ reg txr_d = 1'b0; always @(posedge clk_pix) begin txr_d <= tx_ready; if (tx_read
 wire ser_reset = ~tx_ready;
 wire hreset = (vstart & ~test_s[1]) | ~rst_n | ~tx_ready;
 
-// next pixel position (BRAM read has 1 cycle latency)
-wire last_x = (cx == 10'd863);
-wire [9:0] nx = last_x ? 10'd0 : cx + 1'd1;
-wire [9:0] ny = last_x ? ((cy == 10'd523) ? 10'd0 : cy + 1'd1) : cy;
-reg [17:0] q;
-// Aspect: fill = every core pixel twice (384 -> 768). 4:3 = 384 core pixels spread over 597 output pixels (448 * 4/3) centred in the 768
-// active pixels with a phase accumulator (597/384 = 1.555 output pixels per core pixel, nearest neighbour), black bars left and right.
-localparam [9:0] XL = 10'd85, XW = 10'd597;
 reg [1:0] asp_s = 2'b00; always @(posedge clk_pix) asp_s <= {asp_s[0], aspect43};
 wire asp = asp_s[1];
-reg [8:0] aidx = 9'd0; reg [10:0] aacc2 = 11'd0; reg awin_d = 1'b1;
-wire [10:0] aacc_n = aacc2 + 11'd384;
-wire in_win = (nx >= XL) && (nx < XL + XW);
-always @(posedge clk_pix) begin
-	awin_d <= !asp || in_win;
-	if (nx < XL) begin aidx <= 9'd0; aacc2 <= 11'd0; end
-	else if (in_win) begin
-		if (aacc_n >= {1'b0, XW}) begin aacc2 <= aacc_n - {1'b0, XW}; aidx <= aidx + 1'd1; end
-		else aacc2 <= aacc_n;
-	end
-end
-wire [8:0] raddr = asp ? aidx : nx[9:1];
-always @(posedge clk_pix) q <= lbuf[{ny[1], raddr}];
-always @(posedge clk_pix) if (!test_s[1] && act) dbg_q_or <= dbg_q_or | q;
+wire [23:0] rgb_game;
+wire [17:0] q;
+cps1_lines lines (.clk_core(clk_core), .ce_pix(ce_pix), .HBlank(HBlank), .VBlank(VBlank), .R(R), .G(G), .B(B), .vstart_tgl(vstart_tgl),
+	.clk_pix(clk_pix), .cx(cx), .cy(cy), .asp(asp), .scan(scanlines), .rgb_game(rgb_game), .q_dbg(q));
 wire act = cy < 10'd448 && cx < 10'd768;
+always @(posedge clk_pix) if (!test_s[1] && act) dbg_q_or <= dbg_q_or | q;
 wire [2:0] bar = cx[9:0] / 10'd96;
-wire [23:0] bars = {{8{bar[2]}}, {8{bar[1]}}, {8{bar[0]}}} ^ ((cy[5]) ? 24'h0 : 24'h0);
-wire [23:0] rgb0 = test_s[1] ? (act ? bars : 24'd0) : (act && awin_d) ? {q[17:12], q[17:16], q[11:6], q[11:10], q[5:0], q[5:4]} : 24'd0;
+wire [23:0] bars = {{8{bar[2]}}, {8{bar[1]}}, {8{bar[0]}}};
+wire [23:0] rgb0 = test_s[1] ? (act ? bars : 24'd0) : rgb_game;
 
 // ---- audio: 48 kHz clock from clk_pix by phase accumulator ----
 localparam [63:0] AINC64 = (64'd48000 << 32) / 64'd27000000;
@@ -152,7 +119,7 @@ wire [23:0] rgb = {osd_r, osd_r[5:4], osd_g, osd_g[5:4], osd_b, osd_b[5:4]};
 
 wire [2:0] tmds;
 wire       tmds_clk;
-hdmi_cps1 #(.VIDEO_ID_CODE(201), .BIT_WIDTH(10), .BIT_HEIGHT(10), .START_X(0), .START_Y(522),
+hdmi_cps1 #(.VIDEO_ID_CODE(201), .BIT_WIDTH(10), .BIT_HEIGHT(10), .START_X(0), .START_Y(520),
 	.AUDIO_RATE(48000), .AUDIO_BIT_WIDTH(16), .DVI_OUTPUT(1'b0),
 	.VENDOR_NAME({"CPS1", 8'd0}), .PRODUCT_DESCRIPTION({"ECP5 CPS1", 56'd0})) hdmi (
 	.clk_pixel_x5(clk_x5), .clk_pixel(clk_pix), .clk_audio(clk_audio),
