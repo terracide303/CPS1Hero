@@ -10,7 +10,7 @@
 >
 > **I want to be fully transparent.** The commits show how much Claude did: every commit Claude worked on carries a `Co-Authored-By: Claude` line, so `git log` is the honest record. Full text: [AI-DISCLOSURE.md](AI-DISCLOSURE.md).
 
-**This repository is the source code.** If you only want to play: the ready-made bitstream, the game converter and the user guides are in **[CPS1Hero-Release](https://github.com/terracide303/CPS1Hero-Release)**.
+**This repository, [terracide303/CPS1Hero](https://github.com/terracide303/CPS1Hero), is the source code** (it was called `cps1-ecp5-45f` until 2026-12-16; GitHub redirects the old name). If you only want to play: the ready-made bitstream, the game converter and the user guides are in **[CPS1Hero-Release](https://github.com/terracide303/CPS1Hero-Release)**.
 
 | I want to ... | Go to |
 |---|---|
@@ -62,6 +62,7 @@ More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 You need the [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) (Yosys with the `slang` plugin, nextpnr-ecp5, Project Trellis `ecppack`), Python 3 and, for the tests, Icarus Verilog. No Lattice Diamond, no board needed to build.
 
 ```sh
+git clone https://github.com/terracide303/CPS1Hero.git && cd CPS1Hero
 tools/fetch_ref.sh                       # clones jtcores, jt51, jt6295, jteeprom, fx68k into ref/ at the pinned commits (about 60 MB)
 tools/build_b.sh build/b                 # prep_ref.sh + yosys synthesis -> build/b/cps1_b.json
 THRESH=80 tools/pnr_until_pass.sh build/b src/ecp5/cps1_icepi.lpf b 1 14    # nextpnr, one seed at a time, stops at the first with clk_dq >= 80 MHz
