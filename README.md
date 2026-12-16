@@ -1,5 +1,7 @@
 # CPS1Hero - Capcom CP System 1 arcade games on the Icepi Zero 45F (source)
 
+**Navigation:** 🧩 **Source code: you are here** · 📥 [**Downloads, docs and converter**: terracide303/CPS1Hero-Release](https://github.com/terracide303/CPS1Hero-Release) · 📦 [Latest release (v0.1.0-beta6)](https://github.com/terracide303/CPS1Hero-Release/releases/tag/v0.1.0-beta6) · 🔄 [Online converter](https://terracide303.github.io/CPS1Hero-Release/convert/)
+
 **This repository, [terracide303/CPS1Hero](https://github.com/terracide303/CPS1Hero), is the source code** (it was called `cps1-ecp5-45f` until 2026-12-16; GitHub redirects the old name). If you only want to play: the ready-made bitstream, the game converter and the user guides are in **[CPS1Hero-Release](https://github.com/terracide303/CPS1Hero-Release)**.
 
 | I want to ... | Go to |
