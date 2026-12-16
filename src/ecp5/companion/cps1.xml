@@ -20,9 +20,18 @@
       <link action="reset"/>
       <hide/>
     </action>
+    <action name="pick">
+      <set id="G" value="1"/>
+      <link action="reset"/>
+      <hide/>
+    </action>
   </actions>
   <menu label="CPS1">
-    <image label="Game (.cps1)" index="1" none_str="&lt;none&gt;" none_icn="003c7e3c7e3c7e3c" ext="cps1" default="game.cps1" action="reset_hide"/>
+    <image label="Game (.cps1)" index="1" none_str="&lt;none&gt;" none_icn="003c7e3c7e3c7e3c" ext="cps1" default="game.cps1" action="pick"/>
+    <list label="Autoload last game:" id="U" default="0">
+      <listentry label="Off (colour bars)" value="0"/>
+      <listentry label="On" value="1"/>
+    </list>
     <list label="Aspect:" id="A" default="0">
       <listentry label="Fill (16:9)" value="0"/>
       <listentry label="4:3" value="1"/>

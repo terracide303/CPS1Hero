@@ -16,6 +16,8 @@ module sysctrl_cps1 (
   output reg        system_type,    // 0 AES, 1 MVS
   output reg        system_video,   // 0 NTSC, 1 PAL
   output reg  [3:0] system_dip,     // [0] flip (id D), [1] free play (E), [2] service (Z), [3] test mode (T)
+  output reg        system_go,      // id G: set by the Game (.cps1) picker action: a game picked by the user may start
+  output reg        system_auto,    // id U: autoload: a game mounted at boot (default.cps1 / cps1.ini) starts without being picked
   output reg        system_aspect,  // id A: 0 fill 16:9, 1 4:3
   output reg  [2:0] system_diff,    // difficulty (id L): 0 game default, 1 easiest .. 4 hardest
   output reg        system_fix_en,
@@ -47,7 +49,7 @@ always @(posedge clk) begin
     state <= 4'd0; leds <= 2'b00;
     main_reset <= 1'b1; main_reset_timeout <= 27'd100_000_000; // ~2 s @ 48 MHz or until MCU releases
     buttons_irq_enable <= 1'b1; int_ack <= 8'h00; coldboot <= 1'b1; sys_int <= 1'b1;
-    system_type <= 1'b0; system_video <= 1'b0; system_dip <= 4'b0010; system_diff <= 3'd0; system_aspect <= 1'b0;   // CPS1 port: free play ON by default
+    system_type <= 1'b0; system_video <= 1'b0; system_dip <= 4'b0010; system_diff <= 3'd0; system_aspect <= 1'b0; system_go <= 1'b0; system_auto <= 1'b0;   // CPS1 port: free play ON by default
     system_fix_en <= 1'b1; system_spr_en <= 1'b1;
   end else begin
     buttonsD <= buttons; buttonsD2 <= buttonsD;
@@ -82,6 +84,8 @@ always @(posedge clk) begin
             if (id == "Z") system_dip[2] <= data_in[0];
             if (id == "T") system_dip[3] <= data_in[0];
             if (id == "A") system_aspect <= data_in[0];
+            if (id == "G") system_go <= data_in[0];
+            if (id == "U") system_auto <= data_in[0];
             if (id == "L") system_diff   <= data_in[2:0];
             if (id == "F") system_fix_en <= data_in[0];
             if (id == "P") system_spr_en <= data_in[0];
