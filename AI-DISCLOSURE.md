@@ -17,7 +17,7 @@ The credit is theirs, and the full list is in [CREDITS.md](CREDITS.md). If I for
 
 I use Claude (Anthropic's AI, through Claude Code) as much as I can, because it lets me bring more cores to this platform than I could alone. Claude wrote most of the code, the converter, the tests and these pages. My own estimate is roughly 80% of the work.
 
-My part is deciding what to build and in what order. I run every build on real hardware, the Icepi Zero 45F, and I test what I can. I say what I couldn't test. I correct what is wrong and make the small changes myself.
+I don't just hand Claude jobs. We write it together. My part is deciding what to build and in what order, steering it and reviewing what it makes. I run every build on real hardware, the Icepi Zero 45F, and I test what I can. I say what I couldn't test. I make the small changes myself. Claude also corrects my spelling and wording, including in texts like this one.
 
 ## How well it is tested
 
