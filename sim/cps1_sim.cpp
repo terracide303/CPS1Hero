@@ -148,6 +148,12 @@ int main(int argc, char **argv) {
       for(auto&x:t){ int bad_be=0,bad_le=0; for(int k=0;k<64;k++){ unsigned w=model->read_word(x.bank,x.w0+k); if(w!=rd16(x.off+2*k))bad_be++; if(w!=rdle(x.off+2*k))bad_le++; }
         fprintf(stderr,"%s: first words", x.n); for(int k=0;k<4;k++) fprintf(stderr," %04x", model->read_word(x.bank,x.w0+k)); fprintf(stderr," | container"); for(int k=0;k<4;k++) fprintf(stderr," %04x", rd16(x.off+2*k)); fprintf(stderr," mismatch_be %d mismatch_swapped %d\n", bad_be,bad_le); }
     }
+    if( getenv("FULLCMP") ) { // compare every word of the Z80 / OKI / graphics regions with the container (SDRAM address range check, e.g. 8 MiB of graphics in bank 3)
+      unsigned s1=(r[0]|r[1]<<8)<<10, s2=(r[2]|r[3]<<8)<<10, s3=(r[4]|r[5]<<8)<<10;
+      struct {const char*n;int bank;size_t w0;size_t off;size_t len;} t2[]={{"snd",0,0x380000,64+(size_t)s1,(size_t)(s2-s1)},{"oki",1,0,64+(size_t)s2,(size_t)(s3-s2)},{"gfx",3,0,64+(size_t)s3,r.size()-64-s3}};
+      for(auto&x:t2){ size_t bad_be=0,bad_le=0; for(size_t k=0;k<x.len/2;k++){ unsigned w=model->read_word(x.bank,x.w0+k); size_t o=x.off+2*k; if(w!=(unsigned)((r[o]<<8)|r[o+1]))bad_be++; if(w!=(unsigned)((r[o+1]<<8)|r[o]))bad_le++; }
+        fprintf(stderr,"FULLCMP %s: %zu words, mismatches big-endian %zu little-endian %zu\n", x.n, x.len/2, bad_be, bad_le); }
+    }
     for(int i=0;i<2000;i++) step_clk36();
     fprintf(stderr, "download done, busy=%d; releasing game reset\n", top->dwnld_busy);
     };
