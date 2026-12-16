@@ -1,6 +1,6 @@
 # Direct-mode SD loader for the .cps1 container (beta6)
 
-Status 2026-12-16: RTL written, simulated (iverilog, real `sd_card.v`/`sd_rw.v`/`sdcmd_ctrl.v`/`rom_loader_sd.sv`/`jtframe_dwnld` against an SD card model), synthesised, place-and-route see section 6. **NOT tested on the board.** Branch `directload`.
+Status 2026-12-16: RTL written, simulated (iverilog, real `sd_card.v`/`sd_rw.v`/`sdcmd_ctrl.v`/`rom_loader_sd.sv`/`jtframe_dwnld` against an SD card model), synthesised, bitstream built, timing passes (section 6). **NOT tested on the board.** Branch `directload`.
 
 Working example looked at: `PCEHero/rtl/mistle/pce_companion.v:245-300` (rom loader client of `sd_card.v`: `sd_rd`/`sd_sector`/`sd_done`, bytes straight from `sd_outen`/`sd_outaddr`/`sd_outdata`), `sd_card.v` here (`:517-521` direct start + request, `:665-675` SDC cmd 6) and the firmware `FPGA-Companion/src/sdc.c:556-570` (`sdc_image_enable_direct`) + `:736-780` (`sdc_image_open`: link map, cmd 4, cmd 6).
 
@@ -76,7 +76,9 @@ Not covered by the simulation: real card timing quirks, real RP2350 timing, the 
 
 ## 6. Build result
 
-BUILD_PLACEHOLDER
+Bitstream (outside git): `/Volumes/External II/tmp/cps1-out/cps1_beta6_direct.bit` (687,097 bytes), build `build/b23`, source = the commit that carries this note. Synthesis (yosys-slang + abc9, `tools/build_b.sh build/b23`): LUT4 22,021 (beta4: 21,489), DP16KD 29 of 108 (+2 for the two sector buffers), TRELLIS_FF 17,428, MULT18X18D 25, TRELLIS_IO 21; `inout` ports checked in the JSON (IO_sdram_dq x16, sd_cmd, sd_dat x4 are `inout`, explicit TRELLIS_IO cells present).
+nextpnr (ECP5-45F CABGA256 speed 6, seeds one at a time, nice 19): seed 1 75.93, 2 77.65, 3 75.29, 4 68.45, 5 77.63, **seed 6 82.08 MHz PASS** (clk_dq/clk_hi, target 80), clk_lo 48.59 (40), clk_pix 54.61 (27), clk_x5 204.6 (135): all PASS, 6 of the allowed 12 seeds. Packed with `ecppack --compress --freq 62.0 build/b23/b_s6.cfg`. XML menu ROM 741 bytes (the host parse test `tools/xml_check.sh` lists the 6 root rows, the first is the new fileselector).
+Rebuild: `tools/build_b.sh build/b23 && THRESH=80 tools/pnr_until_pass.sh build/b23 src/ecp5/cps1_icepi.lpf b 1 12` (use the /tmp/ext2tmp/cps1 symlink: the scripts do not cope with the space in "External II").
 
 ## 7. Probe words (JTAG, appended after w50: w0..w50 are unchanged)
 
