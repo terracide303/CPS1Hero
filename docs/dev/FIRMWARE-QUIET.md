@@ -1,6 +1,6 @@
 # RP2350 firmware without the per-chunk debug print (SDC_QUIET)
 
-Status: built 2026-12-16, **not flashed, not tested on the board** (no board in this session). It is the experiment from docs/dev/LOAD-SPEED.md section 3 item 1 / section 5 item 1: does 80 KB/s go up when the 64-byte chunk handler stops printing one UART line per chunk?
+Status: built 2026-12-16, **not flashed, not tested on the board** (no board was at hand). It is the experiment from docs/dev/LOAD-SPEED.md section 3 item 1 / section 5 item 1: does 80 KB/s go up when the 64-byte chunk handler stops printing one UART line per chunk?
 
 ## 1. What changed
 
@@ -83,7 +83,7 @@ Note on the older checkout `tools/FPGA-Companion` (HEAD 435bab8, 2026-08-07): it
 
 Flashing, boot, USB pads, the OSD menu, SD loading, the load speed (the whole point). Whether the print is really the 0.5 ms is the open experiment; expected about 200 KB/s (est., LOAD-SPEED.md). Which firmware is on the board now is not known to me: PCEHero's notes say the PCEHero (CD) firmware was flashed on 2026-12-08, and the plain PICO2 build before that. Flashing this UF2 removes the PCEHero CD drive until that UF2 (`PCEHero-Beta/fpga_companion_pcehero_rp2350.uf2`) is flashed back; CPS1 does not use the CD.
 
-## 5. How to flash (from the Icepi/MiSTle carrier docs; the owner has done this before, I have not)
+## 5. How to flash (from the Icepi/MiSTle carrier docs; the author has done this before)
 
 Source: PCEHero/docs/BOARD-DAY.md section 8, read from MiSTle-Dev/Boards `icepi_carrier` (2026-12-04), marked there as not tried by the agent.
 

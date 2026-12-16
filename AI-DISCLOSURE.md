@@ -31,4 +31,4 @@ Every commit in this repository carries a `Co-Authored-By: Claude` line except o
 
 ## If you don't want AI-assisted work
 
-That's fair, and you don't have to use it. Everything here is open under the GPL-3.0, so you can read exactly what it is. The developer notes in `docs/dev/` are working notes written during the project, many of them by Claude in the voice of a session log. I kept them as they are, so the history stays accurate.
+That's fair, and you don't have to use it. Everything here is open under the GPL-3.0, so you can read exactly what it is. The developer notes in `docs/dev/` are technical notes written during the project, many of them by Claude.

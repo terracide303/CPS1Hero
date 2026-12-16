@@ -19,14 +19,14 @@ Not tested on the board yet: scanlines, mixer, controller page. Timing: best of 
 ## Release notes: beta2 (cps1_beta2.bit)
 What is new since beta1: OSD option **Aspect (Fill 16:9 / 4:3)** (the HDMI output stays widescreen 768x448; in 4:3 the FPGA draws the black bars and spreads the 384-pixel game picture over 597 pixels); **boot to colour bars** (no game starts at power-up; pick one in the OSD, or turn on **Autoload last game**); converter fixes (see below).
 
-Tested on the board by the owner: Final Fight, Mercs, Strider (picture, sound, pad, picking a second game without power-cycling), SD loading, the HDMI start-up fix, sound.
+Tested on the board by me: Final Fight, Mercs, Strider (picture, sound, pad, picking a second game without power-cycling), SD loading, the HDMI start-up fix, sound.
 Fixed in the converter but not tested on the board: Ghouls'n Ghosts and the other padding games (Ghouls'n Ghosts USA, Daimakaimura x2, Area 88, U.N. Squadron: the MRA pads 256 KB of FF with a literal `<part repeat=...>`, which beta1's converter dropped, so every later ROM region sat in the wrong place and the tiles were scrambled).
 Not tested: the other ~85 games the converter can build, Save settings / Autoload, 4:3 mode on a real monitor.
 Not supported: CPS1.5 / QSound games (Cadillacs, Punisher, Warriors of Fate, Slam Masters...), CPS2, vertical rotation, the rotary dial (buttons only), a second DB9 (pad 2 = USB pad or keyboard).
 
 ### Release notes: beta6 (direct-mode loader, `cps1_beta6_direct.bit`)
-Confirmed on the board by the owner (2026-12-16): the mixer works, the Screen page (Scanlines CRT, Aspect 4:3 selected, normal picture) and the menu structure are seen on monitor photos. Not confirmed: player 2, turbo, scanline persistence via Save settings.
-The game picker is now a *drive* (menu **Game (.cps1)**): the RP2350 sends the start sector of the .cps1 file once and the FPGA reads the SD card itself (docs/DIRECTLOAD.md). Load time confirmed on the board by the owner: a 5.57 MB game loads in about 2.5 s (picture 4 to 5 s after the start), instead of 43 s to 70 s; Final Fight is about 1 to 2 s. Needs the **file to be contiguous** on the card (check with `tools/check_contiguous.py`); a fragmented file still loads, slower. The old slow route is kept as **Setup > Game (slow)**. `cps1.ini` now uses `drive0=/sd/game.cps1`; `Save settings` writes it. `image1=` is the old slow route (65 to 70 s at power-up and the OSD is blocked meanwhile): remove an old `image1=` line. Four probe words (w51..w54) show bytes, sectors, load time and whether the start sector was received.
+Confirmed on the board (2026-12-16): the mixer works, the Screen page (Scanlines CRT, Aspect 4:3 selected, normal picture) and the menu structure are seen on monitor photos. Not confirmed: player 2, turbo, scanline persistence via Save settings.
+The game picker is now a *drive* (menu **Game (.cps1)**): the RP2350 sends the start sector of the .cps1 file once and the FPGA reads the SD card itself (docs/DIRECTLOAD.md). Load time confirmed on the board by me: a 5.57 MB game loads in about 2.5 s (picture 4 to 5 s after the start), instead of 43 s to 70 s; Final Fight is about 1 to 2 s. Needs the **file to be contiguous** on the card (check with `tools/check_contiguous.py`); a fragmented file still loads, slower. The old slow route is kept as **Setup > Game (slow)**. `cps1.ini` now uses `drive0=/sd/game.cps1`; `Save settings` writes it. `image1=` is the old slow route (65 to 70 s at power-up and the OSD is blocked meanwhile): remove an old `image1=` line. Four probe words (w51..w54) show bytes, sectors, load time and whether the start sector was received.
 
 ### SD card layout
 * `/games/*.cps1` (any folder works): the converted games (see docs/CONVERTING.md). 
@@ -37,12 +37,12 @@ The game picker is now a *drive* (menu **Game (.cps1)**): the RP2350 sends the s
 `python3 tools/make_cps1.py --mra <folder with the jtbin .mra files> --romdir <folder with your MAME zips> --out <output folder, not inside this repo> --all` (or give set names). `--suggest` shows which MRA each zip matches. Details: docs/CONVERTING.md.
 
 ## Status (beta)
-* Works on the board: Final Fight, Mercs, Strider (the owner's tests); sound; HDMI start-up; game picker.
+* Works on the board: Final Fight, Mercs, Strider (my tests); sound; HDMI start-up; game picker.
 * Per-game settings come with the file (docs/CONTAINER.md): DIP defaults, and the OSD options Free play, Flip screen, Difficulty, Service, Test mode work on any game whose MRA has those dips.
 * Limits: see "Not supported" above. Only the games listed as tested have been seen working.
 
 ## Documents
-docs/PLAN.md (architecture, memory map, clocks), docs/STATUS.md (history, lessons, build results), docs/CONTAINER.md (.cps1 format), docs/CONVERTING.md (owner's converter guide), docs/INPUTS.md, docs/MORNING.md (owner test list), docs/TEST-REQUEST.md (JTAG probe word maps).
+docs/PLAN.md (architecture, memory map, clocks), docs/dev/BUILD-NOTES.md (toolchain, timing, lessons), docs/CONTAINER.md (.cps1 format), docs/CONVERTING.md (converter guide), docs/INPUTS.md.
 
 ## Build (open-source toolchain only)
 `export PATH=<oss-cad-suite>/bin:$PATH`; `tools/build_b.sh build/b` (yosys-slang synth_ecp5), `THRESH=80 tools/pnr_until_pass.sh build/b src/ecp5/cps1_icepi.lpf b 1 14` (nextpnr, one seed at a time; a pass is clk_dq >= 80 MHz), `ecppack --compress build/b/b_sN.cfg out.bit`. Clocks: 80 MHz SDRAM/video, 40 MHz 68000 + Z80 + sound, 27 MHz pixel / 135 MHz TMDS, 768x448 at 59.64 Hz.

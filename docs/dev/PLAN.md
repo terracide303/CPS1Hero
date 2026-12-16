@@ -84,7 +84,7 @@ Bandwidth is NOT the blocker on paper; the MiSTer original makes it work with th
 
 Found by search: no other CPS1/CPS1.5 port to Gowin/ECP5/Lattice on GitHub (searched `cps1 fpga/tang/gowin/ecp5/mister`, code search for `jtcps1_game`;
 only Neptuno/MiST/Unamiga forks of jtcps on Altera/Cyclone, and `yankaihero/gamebub-cps1/-cps15/-cps2` = Chisel/Xilinx-style (XPM) ports of JTCORES to the
-Game Bub handheld, GPL-3). Dennis's pointer is the only small-FPGA port found.
+Game Bub handheld, GPL-3). The pointer to it was the only small-FPGA port found.
 
 Facts from its release (`arcade-r32`, 2026-12-03, assets `TangFPGA-Arcade-System-r32.zip` 15.5 MB + sha256 (verified), contains firmware,
 bitstreams, `Source.zip` (RTL inputs, tools, tests), `Licenses/GPL-3.0.txt`; no ROMs):
@@ -101,7 +101,7 @@ bitstreams, `Source.zip` (RTL inputs, tools, tests), `Licenses/GPL-3.0.txt`; no 
 - Quality: their notes list remaining "background deadline overruns" and "frame pacing" issues, row-scroll bugs fixed in r23, and a flicker problem in VGA mode.
   `release.json` says `hardware_tested: false`; a separate `hardware-result.json` records one user confirmation (2026-12-02) that the *video flashing* on
   CPS1 pc_vga was fixed. So: it demonstrably runs SF2HF on a real board at least for that user, but it is a prerelease, one game, and not validated broadly.
-  We have not run it. (Dennis's statement "CPS1 runs on a Nano 20K" is consistent with this, for that one game.)
+  We have not run it. (The statement that CPS1 runs on a Nano 20K is consistent with this, for that one game.)
 
 Comparison with my estimate:
 - Their 20.3k cells (after trimming stars, packing the ROM, replacing the SDRAM glue, mono mixer/own palette stage, dropping debug/credits) versus my
@@ -139,7 +139,7 @@ Controls: companion (hid/sysctrl) as in Neo Geo; ROM from SD via companion with 
 design shrinks to a 20k-cell part. Risks, in order:
 1. **Timing at 96 MHz (ECP5 speed grade 6)**: the video engine and `jtframe_sdram64` are designed for 96 MHz on Cyclone V. The Neo Geo build closed 96 MHz only on 1 of ~10 seeds (87-93 MHz otherwise). Mitigation: seed sweeps, targeted pipelining in the obj/colmix paths, or a 80 MHz clk (needs re-timing of the controller; k68's `sdram4b` ran at 80 MHz). Measured in Phase 2 before any feature work.
 2. **SDRAM latency/throughput under real load**: the 2x margin is a paper estimate; the Tang port (same raw bandwidth) still shows deadline overruns. Mitigation: count fetches per frame in simulation, add a gfx cache in spare BRAM if needed.
-3. **ROM data preparation and testing**: needs CPS1 ROM zips (none found on the work drive) and a game choice; Dennis must supply them. CPS1.5/QSound is a later step.
+3. **ROM data preparation and testing**: needs CPS1 ROM zips (none found on the work drive) and a game choice; the author has to supply them. CPS1.5/QSound is a later step.
 4. Fx68k + Z80 + FM at 48 MHz: Neo Geo's equivalents passed at 54-62 MHz, low risk.
 
 ## 9. Update 2026-12-15: estimate versus measurement

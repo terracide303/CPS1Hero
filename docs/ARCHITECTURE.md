@@ -1,6 +1,6 @@
 # Architecture of CPS1Hero (overview)
 
-This is the short, public overview. The long working notes, with measurements and the reasoning behind each choice, are in [dev/PLAN.md](dev/PLAN.md) (design and numbers) and [dev/STATUS.md](dev/STATUS.md) (history of every build).
+This is the short, public overview. The longer notes, with measurements and the reasoning behind each choice, are in [dev/PLAN.md](dev/PLAN.md) (design and numbers) and [dev/BUILD-NOTES.md](dev/BUILD-NOTES.md) (toolchain, timing and the problems met on the way).
 
 ## Block diagram in words
 
@@ -47,7 +47,7 @@ This is the short, public overview. The long working notes, with measurements an
 | 40 MHz | 68000, Z80, sound (clock enables inside the core) |
 | 27 MHz / 135 MHz | HDMI pixel clock / TMDS bit clock (x5 DDR) |
 
-The original jtframe design runs `clk` at 96 MHz; on this chip that does not close (71 to 75 MHz), so the design runs at 80/40 MHz. 72/36 closes everywhere but breaks fx68k's phase enables. The SDRAM controller is the speed limit; see [dev/STATUS.md](dev/STATUS.md).
+The original jtframe design runs `clk` at 96 MHz; on this chip that does not close (71 to 75 MHz), so the design runs at 80/40 MHz. 72/36 closes everywhere but breaks fx68k's phase enables. The SDRAM controller is the speed limit; see [dev/BUILD-NOTES.md](dev/BUILD-NOTES.md).
 
 ## The `.cps1` container and the loader
 

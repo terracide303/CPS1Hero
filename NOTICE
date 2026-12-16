@@ -36,8 +36,8 @@ MiSTle-Dev / harbaum:             IN TREE   via the Neo Geo      GPL-3.0 is what
   src/ecp5/companion/{mcu_spi,              ECP5 port (sibling   own cores that include these     NanoMig and MiSTeryNano have no
   sd_card, sd_rw, sdcmd_ctrl,               project              files (MiniMig, snescore)       LICENSE file and no licence
   osd_u8g2, rom_loader_sd,                  neogeo-ecp5-45f)     publish them under; the         header in these files; see
-  sysctrl_neo, hid_neo}.v                                        upstream NanoMig and            docs/dev/PUBLISH-AUDIT.md
-                                                                 MiSTeryNano repos themselves    section 3
+  sysctrl_neo, hid_neo}.v                                        upstream NanoMig and            the note at the
+                                                                 MiSTeryNano repos themselves    end of this file
                                                                  have no licence file
 MiSTle-Dev/snescore:              IN TREE   copied unchanged     GPL-3.0 (snescore LICENSE)      yes
   src/ecp5/companion/sector_dpram.v         via the 68KHero repo
@@ -83,6 +83,6 @@ sdcmd_ctrl, osd_u8g2, rom_loader_sd, sysctrl_neo, hid_neo: from MiSTle / FPGA-Co
 neo_video.sv (hdl-util/hdmi by Sameer Puri, licence MIT/Apache-2.0; NanoMig tmds/serializer). They are adapted in later commits;
 each adaptation is a new file next to the original.
 
-src/ecp5/crt/crt_lite_px.v (CRT-Lite beam kernel) is vendored unchanged from the owner's PCEHero / CRTLiteTN (GPL-3.0-or-later like this repo).
+src/ecp5/crt/crt_lite_px.v (CRT-Lite beam kernel) is vendored unchanged from the author's PCEHero / CRTLiteTN (GPL-3.0-or-later like this repo).
 
-Note (2026-12-16): the NanoMig / MiSTeryNano-derived files listed above have no licence file upstream. They are used here under GPL-3.0, the licence MiSTle-Dev uses for the cores that contain them (MiniMig, snescore). This is an assumption that has not been confirmed with the upstream authors; see docs/dev/PUBLISH-AUDIT.md (Decision log).
+Note (2026-12-16): the NanoMig / MiSTeryNano-derived files listed above have no licence file upstream. They are used here under GPL-3.0, the licence MiSTle-Dev uses for the cores that contain them (MiniMig, snescore). This is an assumption that has not been confirmed with the upstream authors.

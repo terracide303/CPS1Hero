@@ -32,7 +32,7 @@ Built, but not yet seen on my board: almost every other game (they convert and u
 
 Not supported: CPS1.5 / QSound games (Cadillacs and Dinosaurs, The Punisher, Warriors of Fate, Slam Masters and others), CPS2, vertical rotation (vertical games are shown sideways) and the rotary dial (buttons only).
 
-Build numbers of beta6: 22,021 LUT4 + 2,429 CCU2C, 17,428 flip-flops, 29 of 108 block RAMs, 25 MULT18X18D. nextpnr seed 6 closes all clocks (SDRAM/video 82.08 MHz against the 80 MHz target). History and measurements are in [docs/dev/STATUS.md](docs/dev/STATUS.md).
+Build numbers of beta6: 22,021 LUT4 + 2,429 CCU2C, 17,428 flip-flops, 29 of 108 block RAMs, 25 MULT18X18D. nextpnr seed 6 closes all clocks (SDRAM/video 82.08 MHz against the 80 MHz target). Build notes and measurements are in [docs/dev/BUILD-NOTES.md](docs/dev/BUILD-NOTES.md).
 
 ## Hardware
 
@@ -89,7 +89,7 @@ A passing simulation is not proof that it works on hardware. The hardware status
 | `tools/` | build, place-and-route, converter (`make_cps1.py`), SD checks, test runner |
 | `examples/cps1.ini` | example settings file for the SD card |
 | `docs/` | `ARCHITECTURE.md`, `CONVERTING.md`, `CONTAINER.md`, `INPUTS.md` |
-| `docs/dev/` | developer notes, measurements, plans; index in [docs/dev/README.md](docs/dev/README.md) |
+| `docs/dev/` | developer notes and measurements; index in [docs/dev/README.md](docs/dev/README.md) |
 | `licenses/` | licence texts of the third-party code (see [NOTICE](NOTICE)) |
 
 ## Contributing
