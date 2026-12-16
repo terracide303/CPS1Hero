@@ -18,7 +18,7 @@ This repository, [terracide303/CPS1Hero](https://github.com/terracide303/CPS1Her
 
 CPS1Hero plays Capcom CP System 1 arcade games (Final Fight, Street Fighter II, Ghouls'n Ghosts, Strider, Mercs, 1941, Captain Commando, Knights of the Round and many more) on the Icepi Zero 45F (Lattice ECP5 LFE5U-45F). You get HDMI picture and sound, an on-screen menu, USB gamepads or a keyboard, and your own games on an SD card.
 
-The game logic is Jotego's jtcps1 (jtcores / jtframe, GPL-3.0). It was written for MiSTer's Altera/Intel FPGAs. I moved it to the ECP5 and the fully open toolchain (Yosys with yosys-slang, nextpnr-ecp5, ecppack), and added what a bare board needs: a clock plan, an SDRAM wiring, an HDMI transmitter, the MiSTle menu/SD/USB link, a fast SD loader and a converter for the game files. It runs on the same hardware and with the same RP2350 firmware ([FPGA-Companion](https://github.com/MiSTle-Dev/FPGA-Companion)) as the MiSTle cores, but it is not an official MiSTle core.
+The game logic is Jotego's jtcps1 (jtcores / jtframe, GPL-3.0). It was written for MiSTer's Altera/Intel FPGAs. I moved it to the ECP5 and the fully open toolchain (Yosys with yosys-slang, nextpnr-ecp5, ecppack), and added what a bare board needs: a clock plan, an SDRAM wiring, an HDMI transmitter, the MiSTle menu/SD/USB link, a fast SD loader and a converter for the game files. It runs on the same hardware and with the same RP2350 firmware ([FPGA-Companion](https://github.com/MiSTle-Dev/FPGA-Companion)) as the MiSTle cores.
 
 This repository never contains ROMs, game images or bitstreams. You convert your own MAME romsets ([docs/CONVERTING.md](docs/CONVERTING.md)).
 
