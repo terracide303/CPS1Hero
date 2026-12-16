@@ -8,7 +8,7 @@ always #5 clk96 = ~clk96;
 reg sel_strobe = 0; reg [31:0] img_size = 0; reg [7:0] mem [0:8191]; integer rp = 0; reg avail = 0; reg [7:0] data = 0;
 wire accepted, data_strobe, loading, loaded, meta_ok, ioctl_downl, ioctl_wr; wire [191:0] meta; wire [7:0] ioctl_index, ioctl_dout; wire [26:0] ioctl_addr;
 rom_loader_sd dut(.clk48(clk48), .clk96(clk96), .resetn(resetn), .sel_strobe(sel_strobe), .sel_index(3'd1), .img_size(img_size),
-	.accepted(accepted), .data_avail(avail), .data(data), .data_strobe(data_strobe), .loading(loading), .loaded(loaded),
+	.accepted(accepted), .data_avail(avail), .data(data), .data_strobe(data_strobe), .fast(1'b0), .wr_busy(1'b0), .abort(1'b0), .loading(loading), .loaded(loaded),
 	.meta(meta), .meta_ok(meta_ok), .ioctl_downl(ioctl_downl), .ioctl_index(ioctl_index), .ioctl_wr(ioctl_wr), .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout));
 // data source: byte available whenever not exhausted
 always @(posedge clk48) begin

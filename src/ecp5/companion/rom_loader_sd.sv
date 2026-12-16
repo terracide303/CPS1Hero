@@ -12,6 +12,11 @@ module rom_loader_sd (
 	input         data_avail,
 	input   [7:0] data,
 	output reg    data_strobe,
+	// direct-mode additions (docs/DIRECTLOAD.md). fast=1: the byte source is the FPGA's own SD reader, bytes are paced
+	// by 8 clk48 plus the busy flag of jtframe_dwnld (clk96 domain) instead of a fixed 32 clk48. abort: drop the running load.
+	input         fast,
+	input         wr_busy,
+	input         abort,
 	// status
 	output        loading,
 	output        loaded,
@@ -38,6 +43,7 @@ reg        wr_tog, active, sys_ok, cart_ok;
 reg [7:0]  dat;
 reg [26:0] adr;
 reg [5:0]  gap;
+reg [1:0]  busy_s;
 reg [15:0] pgap;
 reg [7:0]  metar [0:23];
 reg [31:0] trstart;
@@ -47,6 +53,7 @@ genvar mi;
 generate for (mi = 0; mi < 24; mi = mi + 1) begin : g_meta assign meta[mi*8 +: 8] = metar[mi]; end endgenerate
 wire magic = metar[0]==8'h43 && metar[1]==8'h50 && metar[2]==8'h53 && metar[3]==8'h31 && metar[4]==8'h4d && metar[5]==8'h45 && metar[6]==8'h54 && metar[7]==8'h41 && metar[8]==8'h01;
 
+always @(posedge clk48) busy_s <= {busy_s[0], wr_busy};
 always @(posedge clk48 or negedge resetn) begin
 	if (!resetn) begin
 		st <= S_IDLE; active <= 0; sys_ok <= 0; cart_ok <= 0; wr_tog <= 0; data_strobe <= 0; cnt <= 0; pgap <= 0; gap <= 0; meta_ok <= 0; trstart <= 32'hffffffff;
@@ -66,15 +73,17 @@ always @(posedge clk48 or negedge resetn) begin
 			if (cnt == total) begin
 				if (idx) begin cart_ok <= 1; meta_ok <= magic; end else sys_ok <= 1;
 				active <= 0; st <= S_DONE; pgap <= 0;
-			end else if (data_avail && gap == 0) begin
+			end else if (data_avail && gap == 0 && !(fast && busy_s[1])) begin
 				dat <= data; adr <= cnt[26:0]; data_strobe <= 1;
 				if (in_tr) begin if (trpos < 32'd24) metar[trpos[4:0]] <= data; end   // trailer: captured, not sent to the core
 				else wr_tog <= ~wr_tog;
-				cnt <= cnt + 1'd1; gap <= 6'd31;   // CPS1 port: 32 clk_lo per byte (was 8): jtframe_dwnld has only a one-byte pending buffer, faster bytes were lost (sim)
+				cnt <= cnt + 1'd1; gap <= fast ? 6'd7 : 6'd31;   // CPS1 port: 32 clk_lo per byte (was 8): jtframe_dwnld has only a one-byte pending buffer, faster bytes were lost (sim)
 			end else if (gap != 0) gap <= gap - 1'd1;
 		end
 		S_DONE: begin pgap <= pgap + 1'd1; if (&pgap) st <= S_IDLE; end
 		endcase
+		// a new selection while a load runs (direct mode): drop the running load, loaded goes low
+		if (abort) begin st <= S_IDLE; active <= 0; cart_ok <= 0; sys_ok <= 0; end
 	end
 end
 
