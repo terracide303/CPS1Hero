@@ -1,15 +1,5 @@
 # CPS1Hero - Capcom CP System 1 arcade games on the Icepi Zero 45F (source)
 
-> # AI disclosure: please read this first
->
-> **These are ports. I did not invent any of this.** The CPS1 game logic is [Jotego's jtcps1](https://github.com/jotego/jtcores); the 68000 is [Jorge Cwik's fx68k](https://github.com/ijor/fx68k); the framework, menu and firmware belong to [MiSTle-Dev](https://github.com/MiSTle-Dev) and the people behind FPGA-Companion; the games are Capcom's. **I stand on the shoulders of giants, and all the credit goes to them** (see [CREDITS.md](CREDITS.md)). My part is to bring their work to one more platform, the Icepi Zero 45F.
->
-> **I use Claude, Anthropic's AI (through Claude Code), wherever I can** to get more cores onto this platform. Claude wrote most of the code, the converter, the tests and these pages: by my honest estimate roughly 80% of the work. I decide what gets built, I run every build on real hardware, I test as well as I can, and I correct what is wrong.
->
-> **I do this as well and as honestly as I can.** I test everything I am able to test, and the [Status](#status) section says plainly what I have confirmed on my board and what I have not. AI-written code can contain mistakes that I did not catch, so please tell me when something is wrong.
->
-> **I want to be fully transparent.** The commits show how much Claude did: every commit Claude worked on carries a `Co-Authored-By: Claude` line, so `git log` is the honest record. Full text: [AI-DISCLOSURE.md](AI-DISCLOSURE.md).
-
 **This repository, [terracide303/CPS1Hero](https://github.com/terracide303/CPS1Hero), is the source code** (it was called `cps1-ecp5-45f` until 2026-12-16; GitHub redirects the old name). If you only want to play: the ready-made bitstream, the game converter and the user guides are in **[CPS1Hero-Release](https://github.com/terracide303/CPS1Hero-Release)**.
 
 | I want to ... | Go to |
@@ -118,3 +108,15 @@ If AI helped with your change, a `Co-Authored-By` line in the commit is apprecia
 ## Credits
 
 Above all **Jose Tejada (Jotego)**, whose jtcps1 core this is, and Jorge Cwik (fx68k), the MiSTle-Dev developers (FPGA-Companion, MiSTeryNano, NanoMig), Sameer Puri (hdl-util/hdmi) and the Icepi Zero community. Everyone is in [CREDITS.md](CREDITS.md).
+
+---
+
+## AI disclosure
+
+**These are ports. I did not invent any of this.** The CPS1 game logic is [Jotego's jtcps1](https://github.com/jotego/jtcores); the 68000 is [Jorge Cwik's fx68k](https://github.com/ijor/fx68k); the framework, menu and firmware belong to [MiSTle-Dev](https://github.com/MiSTle-Dev) and the people behind FPGA-Companion; the games are Capcom's. **I stand on the shoulders of giants, and all the credit goes to them** (see [CREDITS.md](CREDITS.md)). My part is to bring their work to one more platform, the Icepi Zero 45F.
+
+**I use Claude, Anthropic's AI (through Claude Code), wherever I can** to get more cores onto this platform. Claude wrote most of the code, the converter, the tests and these pages: by my honest estimate roughly 80% of the work. I decide what gets built, I run every build on real hardware, I test as well as I can, and I correct what is wrong.
+
+**I do this as well and as honestly as I can.** I test everything I am able to test, and the [Status](#status) section says plainly what I have confirmed on my board and what I have not. AI-written code can contain mistakes that I did not catch, so please tell me when something is wrong.
+
+**I want to be fully transparent.** The commits show how much Claude did: every commit Claude worked on carries a `Co-Authored-By: Claude` line, so `git log` is the honest record. Full text: [AI-DISCLOSURE.md](AI-DISCLOSURE.md).
