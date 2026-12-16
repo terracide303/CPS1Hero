@@ -85,14 +85,12 @@
           <listentry label="On" value="1"/>
         </list>
       </menu>
-      <menu label="System">
-        <list label="Autoload:" id="U" default="0">
-          <listentry label="Off" value="0"/>
-          <listentry label="On" value="1"/>
-        </list>
-        <button label="Save settings" action="save"/>
-        <button label="Reset" action="reset_hide"/>
-      </menu>
+      <list label="Autoload:" id="U" default="0">
+        <listentry label="Off" value="0"/>
+        <listentry label="On" value="1"/>
+      </list>
     </menu>
+    <button label="Save settings" action="save"/>
+    <button label="Reset" action="reset_hide"/>
   </menu>
 </config>
