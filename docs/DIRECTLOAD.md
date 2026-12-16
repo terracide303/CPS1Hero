@@ -1,6 +1,6 @@
 # Direct-mode SD loader for the .cps1 container (beta6)
 
-Status 2026-12-16: RTL written, simulated (iverilog, real `sd_card.v`/`sd_rw.v`/`sdcmd_ctrl.v`/`rom_loader_sd.sv`/`jtframe_dwnld` against an SD card model), synthesised, bitstream built, timing passes (section 6). **NOT tested on the board.** Branch `directload`.
+Status 2026-12-16: RTL written, simulated (iverilog, real `sd_card.v`/`sd_rw.v`/`sdcmd_ctrl.v`/`rom_loader_sd.sv`/`jtframe_dwnld` against an SD card model), synthesised, bitstream built, timing passes (section 6). **Confirmed on the board by Dennis (2026-12-16): about 2.5 s for a 5.57 MB game, picture 4 to 5 s after the load starts, OSD directly after boot** (see docs/STATUS.md). Branch `directload` merged into `main`.
 
 Working example looked at: `PCEHero/rtl/mistle/pce_companion.v:245-300` (rom loader client of `sd_card.v`: `sd_rd`/`sd_sector`/`sd_done`, bytes straight from `sd_outen`/`sd_outaddr`/`sd_outdata`), `sd_card.v` here (`:517-521` direct start + request, `:665-675` SDC cmd 6) and the firmware `FPGA-Companion/src/sdc.c:556-570` (`sdc_image_enable_direct`) + `:736-780` (`sdc_image_open`: link map, cmd 4, cmd 6).
 
@@ -112,4 +112,4 @@ Debug UART (921600 baud) of the RP2350 shows `DRV 0: Short link table ok with 1 
 * `IMAGE_FIFO_BITS` of the old route is 6 (unchanged): the slow fallback stays 80 KB/s; raising it to 9 (512 B, as MiSTle MiniMig) is a one-parameter bitstream change (`IMAGE_FIFO_BITS` parameter of `cps1_sdload`) if the slow route ever matters.
 * SD clock: `SD_CLK_DIV` = 1 (10 MHz, as beta1..5). PCEHero runs this board at CLK_DIV 0 (about 20 MHz) at the cost of a timing risk on the SD pins; halves the wire time per sector.
 * CMD18 (multi-block) in `sd_rw.v` would remove the per-sector command overhead and card latency; only worth it if the board shows that the card latency dominates (w53 time / w52 sectors).
-* Not tested on a real card or on the board. CRC of the sector data is not checked.
+* Tested on the board by Dennis (one card, one contiguous file); other cards are not tested. CRC of the sector data is not checked.

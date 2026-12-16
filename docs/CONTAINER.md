@@ -42,4 +42,4 @@ Where the MRA has no matching dip the byte is 0 (not valid) and the OSD option d
 The "Easy" and "Hard" values are the midpoints between the game default and the extremes, so "Game default" is the "Normal" of the game. The easy/hard direction is guessed from the MRA labels (words like Easy/Hard, or numbers where a higher number means harder); check it in a game you know.
 Final Fight example (trailer bytes 10..23): `ff f4 9f 02 03 00 c8 d0 a2 07 05 02 00 dc`: free play = DSWC bit 2 (ON = 0), flip = DSWC bit 4, difficulty = DSWB bits 2..0 with levels 7, 5, 2, 0, test = DSWC bit 7.
 
-The settings chosen in the OSD (and the last selected file, `image1=`) are stored by "Save settings" in `cps1.ini` on the SD card; they apply to every game (the OSD overrides are re-applied on top of each game's own defaults).
+The settings chosen in the OSD (and the last selected file, `drive0=` since beta6; `image1=` was the old slow route up to beta5) are stored by "Save settings" in `cps1.ini` on the SD card; they apply to every game (the OSD overrides are re-applied on top of each game's own defaults).

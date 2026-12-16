@@ -21,7 +21,7 @@ QSound games (`dino`, `punisher`, `wof`...) are reported as not supported.
 The tool prints the size, the region offsets and the DIP information it found (free play, flip, difficulty, test). If a ROM file is missing or has a wrong CRC it stops and says which one.
 
 ## Use
-1. Copy the `.cps1` files to the SD card (any folder; for example `/games`) and `cps1.ini` to the SD card root (the repo has one; it says `image1=/sd/game.cps1`; the OSD can write it for you).
+1. Copy the `.cps1` files to the SD card (any folder; for example `/games`) and `cps1.ini` to the SD card root (the repo has one; it says `drive0=/sd/game.cps1`; the OSD can write it for you: `Save settings` writes `drive0=` since beta6). An old `image1=/sd/game.cps1` line is the old slow route (about 65 to 70 s load at power-up, and the OSD stays blocked meanwhile, docs/OSD-LATE.md): remove it. For the fast route (about 2.5 s for 5.6 MB, confirmed on the board) the `.cps1` file must lie contiguous on the card: copy the big files first or use a freshly formatted card, and check with `python3 tools/check_contiguous.py` (docs/DIRECTLOAD.md).
 2. Power on, press Select+Start on the pad (or F12 on a keyboard, or the USER button), choose `Game (.cps1)`, pick a file. The game starts by itself; another file can be picked later without powering off (the core resets).
 3. `Save settings` writes the last game and the options to `cps1.ini`; the board starts that game next time.
 
