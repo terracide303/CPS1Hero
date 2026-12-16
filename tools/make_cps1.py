@@ -89,8 +89,8 @@ class RomPool:
         return b''
 
 def part_bytes(pool, p, allow_mismatch=False):
-    if p.get('name') is None:
-        return bytes(int(x, 16) for x in p.text.split())
+    if p.get('name') is None:                    # literal bytes; repeat= applies here too (e.g. 0x40000 x FF padding in Ghouls'n Ghosts)
+        return bytes(int(x, 16) for x in p.text.split()) * int(p.get('repeat', '1'), 0)
     crc = int(p.get('crc'), 16) if p.get('crc') else None
     d = pool.get(p.get('name'), crc, allow_mismatch)
     off = int(p.get('offset', '0'), 0)
@@ -121,11 +121,20 @@ def interleave(pool, el, allow_mismatch=False):
 def build_stream(root, pool, allow_mismatch=False):
     rom = [r for r in root.iter('rom') if r.get('index') == '0'][0]
     out = bytearray()
+    bounds = {0}
     for el in rom:
         if el.tag == 'part':
             out += part_bytes(pool, el, allow_mismatch)
         elif el.tag == 'interleave':
             out += interleave(pool, el, allow_mismatch)
+        bounds.add(len(out) - 64)
+    # self-check: the region offsets of the header (Z80, OKI, graphics, 1 KiB units) must fall exactly on a boundary between MRA elements;
+    # otherwise some element has the wrong length (this caught the ignored repeat= of literal parts) and the game would load scrambled
+    if len(out) > 64 and not pool.missing:
+        for i, nm in ((0, 'Z80'), (2, 'OKI'), (4, 'graphics')):
+            off = int.from_bytes(out[i:i + 2], 'little') << 10
+            if off not in bounds:
+                raise ValueError(f"header says the {nm} region starts at 0x{off:x}, but no MRA element ends there (element boundaries: {', '.join('0x%x' % b for b in sorted(bounds))}): a ROM has the wrong size")
     return bytes(out)
 
 def mra_files(root):
