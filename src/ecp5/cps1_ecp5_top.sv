@@ -68,7 +68,7 @@ mcu_spi mcu (.clk(clk_lo), .reset(rst_lo),
 wire [7:0] int_ack;
 wire hid_int, sdc_int;
 wire sys_reset_osd, sys_type_u, sys_video_u, sys_fix_u, sys_spr_u;
-wire [3:0] sys_dip_u; wire [2:0] sys_diff_u;
+wire [3:0] sys_dip_u; wire [2:0] sys_diff_u; wire sys_aspect_u;
 wire [9:0] hid_p1, hid_p2;
 wire hid_coin1, hid_coin2, hid_start1, hid_start2, hid_menu;
 // Select+Start (P1 or P2 pad) -> 100 ms virtual press of the OSD button (buttons[1]), as FPGA Companion expects
@@ -86,7 +86,7 @@ sysctrl_cps1 sysctrl (.clk(clk_lo), .reset(rst_lo),
 	.data_in_strobe(mcu_sys_strobe), .data_in_start(mcu_start), .data_in(mcu_data_out), .data_out(sys_data_out),
 	.int_out_n(spi_irqn_w), .int_in({4'b0000, sdc_int, 1'b0, hid_int, 1'b0}), .int_ack(int_ack),
 	.buttons({osd_btn, ~reset_n}), .leds(),
-	.system_reset(sys_reset_osd), .system_type(sys_type_u), .system_video(sys_video_u), .system_dip(sys_dip_u), .system_diff(sys_diff_u),
+	.system_reset(sys_reset_osd), .system_type(sys_type_u), .system_video(sys_video_u), .system_dip(sys_dip_u), .system_diff(sys_diff_u), .system_aspect(sys_aspect_u),
 	.system_fix_en(sys_fix_u), .system_spr_en(sys_spr_u));
 
 // DB9 joysticks (active low on pins) -> {fire2,fire,up,down,left,right}
@@ -214,7 +214,7 @@ wire [31:0] v_nz_last; wire [23:0] v_rgb_or; wire [17:0] v_q_or; wire [15:0] v_v
 // ---------------- video out ----------------
 wire clk_pix, clk_x5, vid_locked;
 pll_vid27 pllv(.clkin(clk), .clkx5(clk_x5), .clkpix(clk_pix), .locked(vid_locked));
-cps1_video video(.clk_core(clk_hi), .test(!loaded), .ce_pix(pxl_cen), .ch_left(snd_l), .ch_right(snd_r), .R(R), .G(G), .B(B),
+cps1_video video(.aspect43(sys_aspect_u), .clk_core(clk_hi), .test(!loaded), .ce_pix(pxl_cen), .ch_left(snd_l), .ch_right(snd_r), .R(R), .G(G), .B(B),
 	.HBlank(~LHBL), .VBlank(~LVBL),
 	.clk_pix(clk_pix), .clk_x5(clk_x5), .rst_n(vid_locked), .clk48(clk_lo), .rst48(rst_lo),
 	.osd_strobe(mcu_osd_strobe), .osd_start(mcu_start), .osd_data(mcu_data_out), .gpdi_dp(gpdi_dp),

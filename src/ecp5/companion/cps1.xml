@@ -23,6 +23,10 @@
   </actions>
   <menu label="CPS1">
     <image label="Game (.cps1)" index="1" none_str="&lt;none&gt;" none_icn="003c7e3c7e3c7e3c" ext="cps1" default="game.cps1" action="reset_hide"/>
+    <list label="Aspect:" id="A" default="0">
+      <listentry label="Fill (16:9)" value="0"/>
+      <listentry label="4:3" value="1"/>
+    </list>
     <menu label="DIP switches">
       <list label="Free play:" id="E" default="1">
         <listentry label="Off" value="0"/>

@@ -7,6 +7,7 @@ module cps1_video (
 	input   [7:0] R, G, B,
 	input         HBlank, VBlank,
 	input         clk_pix, clk_x5, rst_n,
+	input         aspect43,          // OSD: 1 = 4:3 pillarbox (597 of the 768 active pixels, black bars), 0 = fill (pixels doubled)
 	input         clk48, rst48, osd_strobe, osd_start,
 	input   [7:0] osd_data,
 	output  [3:0] gpdi_dp,
@@ -78,12 +79,29 @@ wire last_x = (cx == 10'd863);
 wire [9:0] nx = last_x ? 10'd0 : cx + 1'd1;
 wire [9:0] ny = last_x ? ((cy == 10'd523) ? 10'd0 : cy + 1'd1) : cy;
 reg [17:0] q;
-always @(posedge clk_pix) q <= lbuf[{ny[1], nx[9:1]}];
+// Aspect: fill = every core pixel twice (384 -> 768). 4:3 = 384 core pixels spread over 597 output pixels (448 * 4/3) centred in the 768
+// active pixels with a phase accumulator (597/384 = 1.555 output pixels per core pixel, nearest neighbour), black bars left and right.
+localparam [9:0] XL = 10'd85, XW = 10'd597;
+reg [1:0] asp_s = 2'b00; always @(posedge clk_pix) asp_s <= {asp_s[0], aspect43};
+wire asp = asp_s[1];
+reg [8:0] aidx = 9'd0; reg [10:0] aacc2 = 11'd0; reg awin_d = 1'b1;
+wire [10:0] aacc_n = aacc2 + 11'd384;
+wire in_win = (nx >= XL) && (nx < XL + XW);
+always @(posedge clk_pix) begin
+	awin_d <= !asp || in_win;
+	if (nx < XL) begin aidx <= 9'd0; aacc2 <= 11'd0; end
+	else if (in_win) begin
+		if (aacc_n >= {1'b0, XW}) begin aacc2 <= aacc_n - {1'b0, XW}; aidx <= aidx + 1'd1; end
+		else aacc2 <= aacc_n;
+	end
+end
+wire [8:0] raddr = asp ? aidx : nx[9:1];
+always @(posedge clk_pix) q <= lbuf[{ny[1], raddr}];
 always @(posedge clk_pix) if (!test_s[1] && act) dbg_q_or <= dbg_q_or | q;
 wire act = cy < 10'd448 && cx < 10'd768;
 wire [2:0] bar = cx[9:0] / 10'd96;
 wire [23:0] bars = {{8{bar[2]}}, {8{bar[1]}}, {8{bar[0]}}} ^ ((cy[5]) ? 24'h0 : 24'h0);
-wire [23:0] rgb0 = test_s[1] ? (act ? bars : 24'd0) : act ? {q[17:12], q[17:16], q[11:6], q[11:10], q[5:0], q[5:4]} : 24'd0;
+wire [23:0] rgb0 = test_s[1] ? (act ? bars : 24'd0) : (act && awin_d) ? {q[17:12], q[17:16], q[11:6], q[11:10], q[5:0], q[5:4]} : 24'd0;
 
 // ---- audio: 48 kHz clock from clk_pix by phase accumulator ----
 localparam [63:0] AINC64 = (64'd48000 << 32) / 64'd27000000;
