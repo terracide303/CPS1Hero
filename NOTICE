@@ -84,3 +84,5 @@ neo_video.sv (hdl-util/hdmi by Sameer Puri, licence MIT/Apache-2.0; NanoMig tmds
 each adaptation is a new file next to the original.
 
 src/ecp5/crt/crt_lite_px.v (CRT-Lite beam kernel) is vendored unchanged from the owner's PCEHero / CRTLiteTN (GPL-3.0-or-later like this repo).
+
+Note (2026-12-16): the NanoMig / MiSTeryNano-derived files listed above have no licence file upstream. They are used here under GPL-3.0, the licence MiSTle-Dev uses for the cores that contain them (MiniMig, snescore). This is an assumption that has not been confirmed with the upstream authors; see docs/dev/PUBLISH-AUDIT.md (Decision log).
