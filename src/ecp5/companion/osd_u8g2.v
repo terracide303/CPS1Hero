@@ -24,7 +24,8 @@ module osd_u8g2 (
   input wire       pixel_clk,
   input wire       pixel_reset,
   input wire       pixel_request,
-  input wire       frame_request
+  input wire       frame_request,
+  output wire      osd_enabled      // CPS1 port: the firmware has switched the OSD on (clk domain)
 );
 
 // The HDMI window is 272 pixels wide, including border and shadow.
@@ -61,7 +62,7 @@ osd_u8g2_render #(.SYNC_ENABLE(1'b1)) render (
     .video_clk(pixel_clk), .pixel_reset(pixel_reset),
     .draw_pixel(pixel_request && !pixel_reset), .hpos(hpos), .vpos(vpos),
     .r_in(r_in), .g_in(g_in), .b_in(b_in),
-    .r_out(r_out), .g_out(g_out), .b_out(b_out)
+    .r_out(r_out), .g_out(g_out), .b_out(b_out), .osd_enabled(osd_enabled)
 );
 
 endmodule
@@ -84,7 +85,8 @@ module osd_u8g2_render #(
     input wire [5:0]         b_in,
     output wire [5:0]        r_out,
     output wire [5:0]        g_out,
-    output wire [5:0]        b_out
+    output wire [5:0]        b_out,
+    output wire              osd_enabled
 );
 
 localparam integer BITMAP_WIDTH = 256;
@@ -95,6 +97,7 @@ localparam integer SHADOW = 8;
 
 // OSD is enabled and visible
 reg enabled;
+assign osd_enabled = enabled;
 wire video_enabled;
 
 generate

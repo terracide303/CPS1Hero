@@ -28,15 +28,13 @@
   </actions>
   <menu label="CPS1">
     <image label="Game (.cps1)" index="1" none_str="&lt;none&gt;" none_icn="003c7e3c7e3c7e3c" ext="cps1" default="game.cps1" action="pick"/>
-    <list label="Autoload last game:" id="U" default="0">
-      <listentry label="Off (colour bars)" value="0"/>
-      <listentry label="On" value="1"/>
-    </list>
-    <list label="Aspect:" id="A" default="0">
-      <listentry label="Fill (16:9)" value="0"/>
-      <listentry label="4:3" value="1"/>
-    </list>
-    <menu label="DIP switches">
+    <menu label="Video">
+      <list label="Aspect:" id="A" default="0">
+        <listentry label="Fill" value="0"/>
+        <listentry label="4:3" value="1"/>
+      </list>
+    </menu>
+    <menu label="Options">
       <list label="Free play:" id="E" default="1">
         <listentry label="Off" value="0"/>
         <listentry label="On" value="1"/>
@@ -46,22 +44,28 @@
         <listentry label="On" value="1"/>
       </list>
       <list label="Difficulty:" id="L" default="0">
-        <listentry label="Game default" value="0"/>
+        <listentry label="Default" value="0"/>
         <listentry label="Easiest" value="1"/>
         <listentry label="Easy" value="2"/>
         <listentry label="Hard" value="3"/>
         <listentry label="Hardest" value="4"/>
-      </list>
-      <list label="Service:" id="Z" default="0">
-        <listentry label="Off" value="0"/>
-        <listentry label="On" value="1"/>
       </list>
       <list label="Test mode:" id="T" default="0">
         <listentry label="Off" value="0"/>
         <listentry label="On" value="1"/>
       </list>
     </menu>
-    <button label="Save settings" action="save"/>
-    <button label="Reset" action="reset_hide"/>
+    <menu label="System">
+      <list label="Autoload:" id="U" default="0">
+        <listentry label="Off" value="0"/>
+        <listentry label="On" value="1"/>
+      </list>
+      <list label="Service:" id="Z" default="0">
+        <listentry label="Off" value="0"/>
+        <listentry label="On" value="1"/>
+      </list>
+      <button label="Save settings" action="save"/>
+      <button label="Reset" action="reset_hide"/>
+    </menu>
   </menu>
 </config>

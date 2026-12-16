@@ -7,6 +7,7 @@
 module hid_cps1 (
   input             clk,
   input             reset,
+  input             clr,                // OSD visible: the firmware no longer forwards pad/keyboard events, so forget the held state (it would stay stuck)
   input             data_in_strobe,
   input             data_in_start,
   input       [7:0] data_in,
@@ -89,6 +90,10 @@ always @(posedge clk) begin
         end
       end
     end
+  end
+  if (clr && !reset) begin   // OSD visible: pad/keyboard state is stale (the firmware stops forwarding it), start from neutral
+    joy0 <= 0; joy1 <= 0; ex0 <= 0; ex1 <= 0; kp1 <= 0; kp2 <= 0;
+    kstart1 <= 0; kstart2 <= 0; kcoin1 <= 0; kcoin2 <= 0;
   end
 end
 

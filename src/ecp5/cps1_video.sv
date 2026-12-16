@@ -20,7 +20,9 @@ module cps1_video (
 	output reg [31:0] dbg_aticks = 0, dbg_aw_nz = 0,       // 48 kHz sample ticks, non-zero held samples
 	output [31:0] dbg_pkt,
 	output [31:0] dbg_ser,                  // HDMI serializer phase diagnostics (hdmi/serializer.sv)
-	output reg [15:0] dbg_txrel = 0         // times the HDMI transmitter was released from its start-up reset
+	output reg [15:0] dbg_txrel = 0,        // times the HDMI transmitter was released from its start-up reset
+	output osd_vis,                         // OSD switched on by the firmware (clk48 domain)
+	output [31:0] dbg_tim0, dbg_tim1, dbg_tim2   // HDMI timing check: {lines, pixels per line}, active pixels per frame, {vstart realignments, cy at the last one}
 );
 // ---------------- write side (clk_core) ----------------
 reg [17:0] lbuf [0:1023];   // two banks of 512 pixels (6 bits per colour)
@@ -145,7 +147,7 @@ osd_u8g2 osd (
 	.r_in(rgb0[23:18]), .g_in(rgb0[15:10]), .b_in(rgb0[7:2]),
 	.r_out(osd_r), .g_out(osd_g), .b_out(osd_b),
 	.pixel_clk(clk_pix), .pixel_reset(hr_s[1]),
-	.pixel_request(osd_preq), .frame_request(osd_freq));
+	.pixel_request(osd_preq), .frame_request(osd_freq), .osd_enabled(osd_vis));
 wire [23:0] rgb = {osd_r, osd_r[5:4], osd_g, osd_g[5:4], osd_b, osd_b[5:4]};
 
 wire [2:0] tmds;
@@ -158,4 +160,20 @@ hdmi_cps1 #(.VIDEO_ID_CODE(201), .BIT_WIDTH(10), .BIT_HEIGHT(10), .START_X(0), .
 	.tmds(tmds), .tmds_clock(tmds_clk), .cx(cx), .cy(cy),
 	.frame_width(), .frame_height(), .screen_width(), .screen_height(), .dbg_pkt_cnt(dbg_pkt));
 assign gpdi_dp = {tmds_clk, tmds[2], tmds[1], tmds[0]};
+
+// ---- HDMI timing check (probe): pixels per line, lines per frame, active pixels per frame (expect 864, 524, 768*448 = 344064) ----
+reg [9:0] cx_d = 0, cy_d = 0, px_line = 0, ln_frame = 0, cy_at_vs = 0; reg [31:0] de_cnt = 0, de_last = 0; reg [15:0] n_vmis = 0; reg [9:0] cx_at_vs = 0, cx_at_vs_p = 0, cy_at_vs_p = 0; reg vs_seen = 0;
+always @(posedge clk_pix) begin
+	cx_d <= cx; cy_d <= cy;
+	if (cx == 10'd0 && cx_d != 10'd0) px_line <= cx_d + 1'd1;
+	if (act) de_cnt <= de_cnt + 1'd1;
+	if (cy == 10'd0 && cy_d != 10'd0) begin ln_frame <= cy_d + 1'd1; de_last <= de_cnt; de_cnt <= 32'd0; end
+	if (vstart && !test_s[1]) begin          // the HDMI counters are restarted here; a different position than last time = the frame was not aligned
+		cx_at_vs <= cx; cy_at_vs <= cy; vs_seen <= 1'b1;
+		if (vs_seen && (cx != cx_at_vs || cy != cy_at_vs)) n_vmis <= n_vmis + 1'd1;
+	end
+end
+assign dbg_tim0 = {6'd0, ln_frame, 6'd0, px_line};
+assign dbg_tim1 = de_last;
+assign dbg_tim2 = {n_vmis, 6'd0, cy_at_vs};
 endmodule
