@@ -15,9 +15,12 @@ Fixed in the converter but not tested on the board: Ghouls'n Ghosts and the othe
 Not tested: the other ~85 games the converter can build, Save settings / Autoload, 4:3 mode on a real monitor.
 Not supported: CPS1.5 / QSound games (Cadillacs, Punisher, Warriors of Fate, Slam Masters...), CPS2, vertical rotation, the rotary dial (buttons only), a second DB9 (pad 2 = USB pad or keyboard).
 
+### Release notes: beta6 (direct-mode loader, `cps1_beta6_direct.bit`)
+The game picker is now a *drive* (menu **Game (.cps1)**): the RP2350 sends the start sector of the .cps1 file once and the FPGA reads the SD card itself (docs/DIRECTLOAD.md). Expected load time of Final Fight about 1.5 to 3 s instead of 43 s (simulation only, not yet on the board). Needs the **file to be contiguous** on the card (check with `tools/check_contiguous.py`); a fragmented file still loads, slower. The old slow route is kept as **Setup > Game (slow)**. `cps1.ini` now uses `drive0=/sd/game.cps1` (remove an old `image1=` line). Four probe words (w51..w54) show bytes, sectors, load time and whether the start sector was received.
+
 ### SD card layout
 * `/games/*.cps1` (any folder works): the converted games (see docs/CONVERTING.md). 
-* `/cps1.ini` is optional. The OSD `Save settings` writes it (last game + options). It is only used for the options; at power-up the board always shows colour bars until you pick a game, unless **Autoload last game** is On (saved in the ini the same way).
+* `/cps1.ini` is optional (beta6: `drive0=/sd/game.cps1` is the game line; an old `image1=` line is the slow route and should be removed). The OSD `Save settings` writes it (last game + options). It is only used for the options; at power-up the board always shows colour bars until you pick a game, unless **Autoload last game** is On (saved in the ini the same way).
 * Start: power on -> colour bars -> `Select+Start` on the pad (or F12 on a keyboard, or the board USER button) -> `Game (.cps1)` -> choose a file. Another file can be picked at any time.
 
 ### Converting your own ROMs

@@ -98,31 +98,22 @@ hid_cps1 hid (.clk(clk_lo), .reset(rst_lo), .clr(osd_vis),
 	.db9_port(db9_joy0), .irq(hid_int), .iack(int_ack[1]),
 	.p1(hid_p1), .p2(hid_p2), .start1(hid_start1), .start2(hid_start2), .coin1(hid_coin1), .coin2(hid_coin2), .menu_combo(hid_menu));
 
-// SD card + ROM image interface
-wire [7:0]  sd_rd, sd_wr; wire [31:0] sd_sector; wire [8:0] sd_byte_index; wire sd_rd_byte_strobe, sd_busy, sd_done;
-wire [7:0]  sd_rd_data;
-wire [63:0] sd_img_size; wire [7:0] sd_img_mounted;
-wire        rom_selection_strobe, rom_data_available, rom_accepted; wire [2:0] rom_selected; wire [7:0] rom_data; wire rom_data_strobe;
-wire [3:0] dbg_cs; wire [1:0] dbg_ct; wire [15:0] dbg_seen; wire [7:0] dbg_sub;
-sd_card #(.CLK_DIV(3'd1), .IMAGE_FIFO_BITS(6)) sd_card (
-	.rstn(pll_locked), .clk(clk_lo), .sdclk(sd_clk), .sdcmd(sdcmd_o), .sdcmd_oe(sdcmd_oe), .sdcmd_in(sdcmd_i), .sddat(sddat_o), .sddat_oe(sddat_oe), .sddat_in(sddat_i),
-	.data_strobe(mcu_sdc_strobe), .data_start(mcu_start), .data_in(mcu_data_out), .data_out(sdc_data_out),
-	.irq(sdc_int), .iack(int_ack[3]),
-	.image_size(sd_img_size), .dbg_card_stat(dbg_cs), .dbg_card_type(dbg_ct), .dbg_cmd_seen(dbg_seen), .dbg_sub(dbg_sub), .image_mounted(sd_img_mounted),
-	.rom_image_selection_strobe(rom_selection_strobe), .rom_image_selected(rom_selected),
-	.rom_image_accepted(rom_accepted), .rom_image_data_available(rom_data_available),
-	.rom_image_data(rom_data), .rom_image_data_strobe(rom_data_strobe),
-	.rstart(sd_rd), .wstart(sd_wr), .rsector(sd_sector), .rbusy(sd_busy), .rdone(sd_done),
-	.inbyte(8'h00), .outen(sd_rd_byte_strobe), .outaddr(sd_byte_index), .outbyte(sd_rd_data));
-assign sd_rd = 8'h00; assign sd_wr = 8'h00; assign sd_sector = 32'h0;
-
+// SD card + container loader: direct mode (the FPGA reads the SD card itself, docs/DIRECTLOAD.md) with the RP2350 image FIFO as fallback
+wire sdcmd_o, sdcmd_oe, sdcmd_i; wire [3:0] sddat_o, sddat_i; wire sddat_oe;
+wire [31:0] sd_img_size_lo;
+wire        rom_selection_strobe, rom_data_available, rom_accepted, rom_data_strobe, use_direct;
+wire [3:0] dbg_cs; wire [1:0] dbg_ct; wire [15:0] dbg_seen; wire [7:0] dbg_sub; wire dbg_direct0;
+wire [31:0] dl_bytes; wire [15:0] dl_sectors, dl_nsec, dl_ms, dl_irq; wire [7:0] dl_flags;
+wire dwnld_we;
 wire [191:0] meta_b; wire meta_ok;
-rom_loader_sd loader(.clk48(clk_lo), .clk96(clk_hi), .resetn(sys_resetn),
-	.sel_strobe(rom_selection_strobe), .sel_index(rom_selected), .img_size(sd_img_size[31:0]),
-	.accepted(rom_accepted), .data_avail(rom_data_available), .data(rom_data), .data_strobe(rom_data_strobe),
-	.loading(loading), .loaded(loaded), .meta(meta_b), .meta_ok(meta_ok),
-	.ioctl_downl(ioctl_downl), .ioctl_index(ioctl_index), .ioctl_wr(ioctl_wr), .ioctl_addr(ioctl_addr),
-	.ioctl_dout(ioctl_dout));
+cps1_sdload sdload (.clk_lo(clk_lo), .clk_hi(clk_hi), .rstn(pll_locked), .resetn_loader(sys_resetn),
+	.sd_clk(sd_clk), .sdcmd_o(sdcmd_o), .sdcmd_oe(sdcmd_oe), .sdcmd_i(sdcmd_i), .sddat_o(sddat_o), .sddat_oe(sddat_oe), .sddat_i(sddat_i),
+	.mcu_strobe(mcu_sdc_strobe), .mcu_start(mcu_start), .mcu_din(mcu_data_out), .mcu_dout(sdc_data_out), .irq(sdc_int), .iack(int_ack[3]),
+	.dwnld_we(dwnld_we), .loading(loading), .loaded(loaded), .meta(meta_b), .meta_ok(meta_ok),
+	.ioctl_downl(ioctl_downl), .ioctl_index(ioctl_index), .ioctl_wr(ioctl_wr), .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout),
+	.use_direct(use_direct), .rom_selection_strobe(rom_selection_strobe), .rom_accepted(rom_accepted), .rom_data_available(rom_data_available), .rom_data_strobe(rom_data_strobe),
+	.sd_img_size_lo(sd_img_size_lo), .dbg_cs(dbg_cs), .dbg_ct(dbg_ct), .dbg_seen(dbg_seen), .dbg_sub(dbg_sub), .dbg_direct0(dbg_direct0),
+	.p_bytes(dl_bytes), .p_sectors(dl_sectors), .p_nsec(dl_nsec), .p_ms(dl_ms), .p_flags(dl_flags), .p_irq(dl_irq));
 
 // ---------------- reset of the core ----------------
 // SDRAM controller reset: until the PLL is locked. Game reset: while loading, until loaded, or while the OSD holds reset.
@@ -194,7 +185,6 @@ wire [7:0] d_snd_data; wire [18:0] d_snd_addr; wire d_snd_ok; wire [31:0] d_obj_
 wire d_main_cs, d_main_ok, d_ram_cs, d_scr_cs, d_snd_cs, d_pcm_cs, d_obj_ok, d_pcm_ok, d_ba_rdy, d_hold; wire [21:1] d_main_addr;
 // Explicit bidirectional pads (SDRAM data bus, SD CMD and DAT): the yosys-slang in the build toolchain drops the tri-state of an `inout` + 'z'.
 wire [15:0] sdram_dq_in, sdram_din; wire sdram_dq_oe;
-wire sdcmd_o, sdcmd_oe, sdcmd_i; wire [3:0] sddat_o, sddat_i; wire sddat_oe;
 genvar gi;
 generate for (gi = 0; gi < 16; gi = gi + 1) begin : g_dqio
 	TRELLIS_IO #(.DIR("BIDIR")) io_dq (.B(IO_sdram_dq[gi]), .I(sdram_din[gi]), .T(~sdram_dq_oe), .O(sdram_dq_in[gi]));
@@ -381,7 +371,7 @@ always @(posedge clk_lo) begin
 end
 reg [31:0] n_rombytes = 0, last_size = 0; reg [15:0] n_sel = 0, n_acc = 0;
 always @(posedge clk_lo) begin
-	if (rom_selection_strobe) begin n_sel <= n_sel + 1'd1; last_size <= sd_img_size[31:0]; end
+	if (rom_selection_strobe) begin n_sel <= n_sel + 1'd1; last_size <= sd_img_size_lo; end
 	if (rom_accepted) n_acc <= n_acc + 1'd1;
 	if (rom_data_strobe) n_rombytes <= n_rombytes + 1'd1;
 end
@@ -397,7 +387,7 @@ jtag_dbg #(.W(32*60)) dbg (.data({{16'h0, v_vstarts}, {14'h0, v_q_or}, {8'h0, v_
 jtag_dbg #(.W(32*(37+1+1+1+8+16+16+11))) dbg (.data({{8'h0, zq[0]}, {8'h0, zq[1]}, {8'h0, zq[2]}, {8'h0, zq[3]}, {8'h0, zq[4]}, {8'h0, zq[5]}, {8'h0, zq[6]}, {8'h0, zq[7]}, {8'h0, zd[0]}, {8'h0, zd[1]}, {8'h0, zd[2]}, {8'h0, zd[3]}, {8'h0, zd[4]}, {8'h0, zd[5]}, {8'h0, zd[6]}, {8'h0, zd[7]}, {8'h0, zr[0]}, {8'h0, zr[1]}, {8'h0, zr[2]}, {8'h0, zr[3]}, {8'h0, zr[4]}, {8'h0, zr[5]}, {8'h0, zr[6]}, {8'h0, zr[7]}, {8'h0, zf[0]}, {8'h0, zf[1]}, {8'h0, zf[2]}, {8'h0, zf[3]}, {8'h0, zf[4]}, {8'h0, zf[5]}, {8'h0, zf[6]}, {8'h0, zf[7]}, {8'h0, zf[8]}, {8'h0, zf[9]}, {8'h0, zf[10]}, {8'h0, zf[11]}, {8'h0, zf[12]}, {8'h0, zf[13]}, {8'h0, zf[14]}, {8'h0, zf[15]}, {8'h0, s_fm}, {8'h0, s_fm2}, {8'h0, s_oki}, {8'h0, s_busy}, {8'h0, s_rst}, {8'h0, s_cpu}, {n_win, 24'h0}, {z_fmdout, z_okidout, 8'h0, 3'b0, z_rst, z_int_n, z_rdn, z_mreqn, z_m1n}, n_rdf, n_rdf001, n_rdf001_busy, n_zwait, n_m1, {13'h0, zrp, n_zrst}, v_pkt, v_aticks, {v_pk_l, v_pk_r}, {pk_mixl, pk_mixr}, {pk_fm, pk_pcm}, n_mix_nz, {last_ym_a, last_ym_d, last_oki, z_lat0}, {n_keyon, n_irq}, {n_latrd, n_latchg}, {n_ymwr, n_okiwr}, n_cmdfall, n_sdclk, {stat_seen[15:0], n_statchg}, {16'h0, 6'h0, cmd_hi_seen, cmd_lo_seen, dat_hi_seen, dat_lo_seen}, {24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
 
 `else
-jtag_dbg #(.W(32*(37+14))) dbg (.data({{n_en, dt_ms}, {16'h0, n_osd - n_osd_en}, v_tim0, v_tim1, v_tim2, v_ser, {16'h0, v_txrel}, n_rdf, n_rdf001_busy, n_rdf001, {z_fmdout, z_okidout, 8'h0, 3'b0, z_rst, z_int_n, z_rdn, z_mreqn, z_m1n}, {8'h0, s_busy}, {8'h0, s_fm}, {16'h0, n_zrst}, v_pkt, v_aticks, {v_pk_l, v_pk_r}, {pk_mixl, pk_mixr}, {pk_fm, pk_pcm}, n_mix_nz, {last_ym_a, last_ym_d, last_oki, z_lat0}, {n_keyon, n_irq}, {n_latrd, n_latchg}, {n_ymwr, n_okiwr}, n_cmdfall, n_sdclk, {stat_seen[15:0], n_statchg}, {16'h0, 6'h0, cmd_hi_seen, cmd_lo_seen, dat_hi_seen, dat_lo_seen}, {24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
+jtag_dbg #(.W(32*(37+14+4))) dbg (.data({{15'h0, use_direct, dl_irq}, {dl_ms, dl_irq[7:0], dl_flags}, {dl_sectors, dl_nsec}, dl_bytes, {n_en, dt_ms}, {16'h0, n_osd - n_osd_en}, v_tim0, v_tim1, v_tim2, v_ser, {16'h0, v_txrel}, n_rdf, n_rdf001_busy, n_rdf001, {z_fmdout, z_okidout, 8'h0, 3'b0, z_rst, z_int_n, z_rdn, z_mreqn, z_m1n}, {8'h0, s_busy}, {8'h0, s_fm}, {16'h0, n_zrst}, v_pkt, v_aticks, {v_pk_l, v_pk_r}, {pk_mixl, pk_mixr}, {pk_fm, pk_pcm}, n_mix_nz, {last_ym_a, last_ym_d, last_oki, z_lat0}, {n_keyon, n_irq}, {n_latrd, n_latchg}, {n_ymwr, n_okiwr}, n_cmdfall, n_sdclk, {stat_seen[15:0], n_statchg}, {16'h0, 6'h0, cmd_hi_seen, cmd_lo_seen, dat_hi_seen, dat_lo_seen}, {24'h0, last_mcu}, {c_sys, c_hid, c_osd, c_sdc}, {dbg_seen, dbg_sub, dbg_cs, dbg_ct, 2'b0}, {n_menu, n_stat}, {n_sdc, n_osd}, {n_hid, n_sys}, {n_csn, n_start}, obj_last, {sb3, sb2, sb1, sb0}, mv3, mv2, mv1, mv0, dbg_flags, 5'b0, ioctl_addr, n_frames, n_sel, n_acc, last_size, n_rombytes, n_main, n_mainok, 11'b0, last_main, n_ram, n_scr, n_snd, n_pcm, n_objok, n_rdy, 32'hC9510001}));
 `endif
 `endif
 endmodule

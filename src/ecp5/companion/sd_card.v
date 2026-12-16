@@ -74,6 +74,7 @@ module sd_card # (
     // export sd image size   
     output reg [63:0] image_size,
     output [3:0] dbg_card_stat, output [1:0] dbg_card_type, output reg [15:0] dbg_cmd_seen, output [7:0] dbg_sub,
+    output dbg_direct0,   // CPS1 direct loader: SDC cmd 6 has been received for drive 0 (direct_start[0] != 0)
     // up to eight drive images supported
     output reg [7:0]  image_mounted,
 
@@ -784,6 +785,7 @@ always @(posedge clk, negedge rstn) begin
    end
 end
    
+assign dbg_direct0 = (direct_start[0] != 32'd0);
 assign dbg_card_stat = card_stat; assign dbg_card_type = card_type; assign dbg_sub = sub_command;
 initial dbg_cmd_seen = 16'h0;
 sd_rw #(.CLK_DIV(CLK_DIV), .SIMULATE(SIMULATE)) sd_rw (

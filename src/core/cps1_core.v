@@ -42,6 +42,7 @@ module cps1_core #(parameter CLKCPU_KHZ=`CPS1_CLKCPU_KHZ)(
     output [ 7:0] ioctl_din,
     input         ioctl_ram,
     output        dwnld_busy,
+    output        dwnld_we,         // a download byte is still waiting for its SDRAM write (flow control of the direct SD loader)
     output        init,
     // debug taps
     output        dbg_main_cs, dbg_main_ok, dbg_ram_cs, dbg_scr_cs, dbg_snd_cs, dbg_pcm_cs, dbg_obj_ok, dbg_pcm_ok, dbg_ba_rdy, dbg_hold_rst,
@@ -212,6 +213,7 @@ jtframe_dwnld #(
     .sdram_ack    ( prog_ack         )
 );
 assign dwnld_busy = ioctl_rom | prom_we | prog_we;
+assign dwnld_we   = prog_we;
 
 // ---------------- SDRAM slots ----------------
 wire [21:0] ba0_addr, ba1_addr, ba2_addr, ba3_addr;
