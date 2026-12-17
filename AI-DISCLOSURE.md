@@ -25,17 +25,17 @@ I counted the lines (`wc -l`) of the HDL files the build reads, on 2026-12-17, r
 
 | Part of the design | Whose work | Lines | Where to look | Line count per file |
 |---|---|---:|---|---|
-| CPS1 game logic (jtcps1) | Jotego and contributors | 5,600 | [jtcores/cores/cps1/hdl](https://github.com/jotego/jtcores/tree/master/cores/cps1/hdl) | [file list](https://github.com/terracide303/CPS1Hero-Release/blob/main/docs/MEASUREMENT.md#jtcps1-cps1-game-logic-jotego) |
-| Framework (jtframe: SDRAM, RAM, video, clocks) | Jotego | 15,800 | [jtcores/modules/jtframe/hdl](https://github.com/jotego/jtcores/tree/master/modules/jtframe/hdl) | [file list](https://github.com/terracide303/CPS1Hero-Release/blob/main/docs/MEASUREMENT.md#jtframe-framework-sdram-ram-video-clocks-jotego) |
-| 68000 (fx68k) | Jorge Cwik (ijor) | 5,700 | [ijor/fx68k](https://github.com/ijor/fx68k) | [file list](https://github.com/terracide303/CPS1Hero-Release/blob/main/docs/MEASUREMENT.md#fx68k-68000-jorge-cwik) |
-| YM2151, OKI MSM6295 and EEPROM (jt51, jt6295, jteeprom) | Jotego | 7,200 | [jt51](https://github.com/jotego/jt51/tree/master/hdl), [jt6295](https://github.com/jotego/jt6295/tree/master/hdl), [jteeprom](https://github.com/jotego/jteeprom) | [file list](https://github.com/terracide303/CPS1Hero-Release/blob/main/docs/MEASUREMENT.md#jt51-jt6295-jteeprom-jotego) |
-| Menu, SD card and USB link (FPGA side) | Till Harbaum and MiSTle-Dev | 2,900 | [src/ecp5/companion](https://github.com/terracide303/CPS1Hero/tree/main/src/ecp5/companion), origin in [CREDITS.md](CREDITS.md) | [file list](https://github.com/terracide303/CPS1Hero-Release/blob/main/docs/MEASUREMENT.md#menu-sd-card-and-usb-link-fpga-side-till-harbaum-and-mistle-dev) |
-| HDMI video and sound | Sameer Puri (hdl-util), via NanoMig | 2,100 | [src/ecp5/hdmi](https://github.com/terracide303/CPS1Hero/tree/main/src/ecp5/hdmi) | [file list](https://github.com/terracide303/CPS1Hero-Release/blob/main/docs/MEASUREMENT.md#hdmi-video-and-sound-sameer-puri-hdl-util) |
+| CPS1 game logic (jtcps1) | Jotego and contributors | 5,600 | [jtcores/cores/cps1/hdl](https://github.com/jotego/jtcores/tree/master/cores/cps1/hdl) | [file list](Release/docs/MEASUREMENT.md#jtcps1-cps1-game-logic-jotego) |
+| Framework (jtframe: SDRAM, RAM, video, clocks) | Jotego | 15,800 | [jtcores/modules/jtframe/hdl](https://github.com/jotego/jtcores/tree/master/modules/jtframe/hdl) | [file list](Release/docs/MEASUREMENT.md#jtframe-framework-sdram-ram-video-clocks-jotego) |
+| 68000 (fx68k) | Jorge Cwik (ijor) | 5,700 | [ijor/fx68k](https://github.com/ijor/fx68k) | [file list](Release/docs/MEASUREMENT.md#fx68k-68000-jorge-cwik) |
+| YM2151, OKI MSM6295 and EEPROM (jt51, jt6295, jteeprom) | Jotego | 7,200 | [jt51](https://github.com/jotego/jt51/tree/master/hdl), [jt6295](https://github.com/jotego/jt6295/tree/master/hdl), [jteeprom](https://github.com/jotego/jteeprom) | [file list](Release/docs/MEASUREMENT.md#jt51-jt6295-jteeprom-jotego) |
+| Menu, SD card and USB link (FPGA side) | Till Harbaum and MiSTle-Dev | 2,900 | [src/ecp5/companion](https://github.com/terracide303/CPS1Hero/tree/main/src/ecp5/companion), origin in [CREDITS.md](CREDITS.md) | [file list](Release/docs/MEASUREMENT.md#menu-sd-card-and-usb-link-fpga-side-till-harbaum-and-mistle-dev) |
+| HDMI video and sound | Sameer Puri (hdl-util), via NanoMig | 2,100 | [src/ecp5/hdmi](https://github.com/terracide303/CPS1Hero/tree/main/src/ecp5/hdmi) | [file list](Release/docs/MEASUREMENT.md#hdmi-video-and-sound-sameer-puri-hdl-util) |
 | **Subtotal, other people's work** | | **39,400** | | |
-| Core wrapper | written for this port (Claude and me) | 600 | [src/core](https://github.com/terracide303/CPS1Hero/tree/main/src/core) | [file list](https://github.com/terracide303/CPS1Hero-Release/blob/main/docs/MEASUREMENT.md#core-wrapper-written-for-this-port) |
-| Board top, PLL and stubs | written for this port | 400 | [src/top](https://github.com/terracide303/CPS1Hero/tree/main/src/top) | [file list](https://github.com/terracide303/CPS1Hero-Release/blob/main/docs/MEASUREMENT.md#board-top-pll-and-stubs-written-for-this-port) |
-| Board top, video and line buffers | written for this port | 800 | [src/ecp5](https://github.com/terracide303/CPS1Hero/tree/main/src/ecp5) (the files directly in that folder) | [file list](https://github.com/terracide303/CPS1Hero-Release/blob/main/docs/MEASUREMENT.md#board-top-video-and-line-buffers-written-for-this-port) |
-| CRT-Lite scanlines | written for this port (modelled on my PCEHero work) | 1,600 | [src/ecp5/crt](https://github.com/terracide303/CPS1Hero/tree/main/src/ecp5/crt) | [file list](https://github.com/terracide303/CPS1Hero-Release/blob/main/docs/MEASUREMENT.md#crt-lite-scanlines-written-for-this-port) |
+| Core wrapper | written for this port (Claude and me) | 600 | [src/core](https://github.com/terracide303/CPS1Hero/tree/main/src/core) | [file list](Release/docs/MEASUREMENT.md#core-wrapper-written-for-this-port) |
+| Board top, PLL and stubs | written for this port | 400 | [src/top](https://github.com/terracide303/CPS1Hero/tree/main/src/top) | [file list](Release/docs/MEASUREMENT.md#board-top-pll-and-stubs-written-for-this-port) |
+| Board top, video and line buffers | written for this port | 800 | [src/ecp5](https://github.com/terracide303/CPS1Hero/tree/main/src/ecp5) (the files directly in that folder) | [file list](Release/docs/MEASUREMENT.md#board-top-video-and-line-buffers-written-for-this-port) |
+| CRT-Lite scanlines | written for this port (modelled on my PCEHero work) | 1,600 | [src/ecp5/crt](https://github.com/terracide303/CPS1Hero/tree/main/src/ecp5/crt) | [file list](Release/docs/MEASUREMENT.md#crt-lite-scanlines-written-for-this-port) |
 | **Subtotal, written for this port** | | **3,300** | | about 8 percent of 42,700 |
 
 The 21,000 generated lines of the T80 Z80 core ([jtframe/hdl/cpu/t80](https://github.com/jotego/jtcores/tree/master/modules/jtframe/hdl/cpu/t80)) are not counted. With them my share would be even smaller. I count all 3,300 lines as Claude's, so 8 percent is an upper bound.
@@ -46,7 +46,7 @@ What this does not cover: the converter, the test benches, the scripts and these
 
 The Status section of the [README](README.md) lists what I have confirmed on my board and what I haven't. I only write that something works if I have seen it work. AI-written code can contain mistakes I didn't notice. If you find one, please open an issue.
 
-This repository is the source of CPS1Hero: FPGA code, build scripts, simulation and developer notes. The ready-made bitstream, the converter and the user documentation are in [CPS1Hero-Release](https://github.com/terracide303/CPS1Hero-Release), which carries the same disclosure.
+This repository is the source of CPS1Hero: FPGA code, build scripts, simulation and developer notes. The ready-made bitstream, the converter and the user documentation are in the [Release folder](Release/README.md), which carries the same disclosure.
 
 ## The commits are the record
 

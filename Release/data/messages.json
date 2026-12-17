@@ -1,0 +1,128 @@
+{
+  "ok": {
+    "label": {
+      "en": "OK",
+      "nl": "OK"
+    },
+    "text": {
+      "en": "Converted: {game}.",
+      "nl": "Omgezet: {game}."
+    }
+  },
+  "renamed": {
+    "label": {
+      "en": "OK (other name)",
+      "nl": "OK (andere naam)"
+    },
+    "text": {
+      "en": "Converted as {game}. Your zip is called {set}; in current MAME this set is called {mra}. That is normal for older MAME versions, nothing is wrong.",
+      "nl": "Omgezet als {game}. Jouw zip heet {set}; in het huidige MAME heet deze set {mra}. Dat is normaal bij oudere MAME-versies, er is niets mis."
+    }
+  },
+  "not_zip": {
+    "label": {
+      "en": "Not a readable zip",
+      "nl": "Geen leesbare zip"
+    },
+    "text": {
+      "en": "This file cannot be read as a zip file ({detail}). It may be damaged or an incomplete download. Download or copy the zip again.",
+      "nl": "Dit bestand is niet te lezen als zip ({detail}). Het is misschien beschadigd of half gedownload. Download of kopieer de zip opnieuw."
+    }
+  },
+  "not_zip_ext": {
+    "label": {
+      "en": "Unpack first",
+      "nl": "Eerst uitpakken"
+    },
+    "text": {
+      "en": "This is a {ext} archive, not a zip. Unpack it first and give me the zip files inside (one zip per game, as MAME has them).",
+      "nl": "Dit is een {ext}-archief, geen zip. Pak het eerst uit en geef mij de zip-bestanden daarin (een zip per game, zoals MAME ze heeft)."
+    }
+  },
+  "bad_compression": {
+    "label": {
+      "en": "Unsupported zip compression",
+      "nl": "Zip-compressie niet ondersteund"
+    },
+    "text": {
+      "en": "A file inside this zip uses a compression method this converter cannot read in the browser ({detail}). Re-pack the zip with normal 'deflate' compression (any zip program does this by default), or use the command-line converter.",
+      "nl": "Een bestand in deze zip gebruikt een compressiemethode die deze converter in de browser niet kan lezen ({detail}). Pak de zip opnieuw in met gewone 'deflate'-compressie (elk zipprogramma doet dit standaard), of gebruik de command-line converter."
+    }
+  },
+  "crc_error": {
+    "label": {
+      "en": "Damaged file in zip (CRC error)",
+      "nl": "Beschadigd bestand in zip (CRC-fout)"
+    },
+    "text": {
+      "en": "The file {detail} inside this zip is damaged: its checksum (CRC) does not match. Download or copy the zip again.",
+      "nl": "Het bestand {detail} in deze zip is beschadigd: de controlesom (CRC) klopt niet. Download of kopieer de zip opnieuw."
+    }
+  },
+  "unknown_set": {
+    "label": {
+      "en": "Unknown set",
+      "nl": "Onbekende set"
+    },
+    "text": {
+      "en": "None of the files in this zip belongs to a CPS1 game this core can play. It may be a CPS2 or other arcade game, a bootleg or hack that is not in the list, or not an arcade romset at all. See GAMES.md for the list.",
+      "nl": "Geen enkel bestand in deze zip hoort bij een CPS1-game die deze core kan spelen. Het kan een CPS2- of ander arcadespel zijn, een bootleg of hack die niet in de lijst staat, of helemaal geen arcade-romset. Zie GAMES.md voor de lijst."
+    }
+  },
+  "qsound": {
+    "label": {
+      "en": "Not supported: QSound (CPS1.5)",
+      "nl": "Niet ondersteund: QSound (CPS1.5)"
+    },
+    "text": {
+      "en": "This is {game}, a CPS1.5 game with the QSound sound chip (the Cadillacs and Dinosaurs, Punisher, Warriors of Fate kind). This core has no QSound yet, so the game cannot be played and no file is made.",
+      "nl": "Dit is {game}, een CPS1.5-game met de QSound-geluidschip (het soort van Cadillacs and Dinosaurs, Punisher, Warriors of Fate). Deze core heeft nog geen QSound, dus de game kan niet gespeeld worden en er wordt geen bestand gemaakt."
+    }
+  },
+  "missing_files": {
+    "label": {
+      "en": "Files missing",
+      "nl": "Bestanden ontbreken"
+    },
+    "text": {
+      "en": "This zip looks like {game}, but {n} of its {total} files could not be found in the zips you gave me: {files}.{parents} If the parent zip is there, it is probably from another MAME version than this converter expects (MAME {mame} naming).",
+      "nl": "Deze zip lijkt op {game}, maar {n} van de {total} bestanden zijn niet te vinden in de zips die je mij gaf: {files}.{parents} Als de parent-zip er wel bij zit, komt die waarschijnlijk uit een andere MAME-versie dan deze converter verwacht (naamgeving van MAME {mame})."
+    }
+  },
+  "missing_parent": {
+    "text": {
+      "en": " This is a clone set: MAME keeps the shared files in the parent zip. Also add: {zips}.",
+      "nl": " Dit is een clone-set: MAME bewaart de gedeelde bestanden in de parent-zip. Voeg ook toe: {zips}."
+    }
+  },
+  "wrong_version": {
+    "label": {
+      "en": "Other MAME version",
+      "nl": "Andere MAME-versie"
+    },
+    "text": {
+      "en": "This zip looks like {game}, but the files have different contents (CRC) than expected: {files}. It is another dump or another MAME version than the one this converter is made for (MAME {mame}). Get the set for MAME {mame}.",
+      "nl": "Deze zip lijkt op {game}, maar de bestanden hebben een andere inhoud (CRC) dan verwacht: {files}. Het is een andere dump of een andere MAME-versie dan waarvoor deze converter gemaakt is (MAME {mame}). Zoek de set van MAME {mame}."
+    }
+  },
+  "error": {
+    "label": {
+      "en": "Error",
+      "nl": "Fout"
+    },
+    "text": {
+      "en": "Unexpected error: {detail}",
+      "nl": "Onverwachte fout: {detail}"
+    }
+  },
+  "too_big": {
+    "label": {
+      "en": "Too big",
+      "nl": "Te groot"
+    },
+    "text": {
+      "en": "The result would be {size} bytes; the loader accepts at most 31 MiB.",
+      "nl": "Het resultaat zou {size} bytes zijn; de loader accepteert maximaal 31 MiB."
+    }
+  }
+}

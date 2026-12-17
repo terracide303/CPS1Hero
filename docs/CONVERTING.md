@@ -1,6 +1,6 @@
 # Converting your own CPS1 ROM zips (one page)
 
-> **Just want to convert your games?** The easiest way is the [online converter](https://terracide303.github.io/CPS1Hero-Release/convert/) or `cps1convert.py` in [CPS1Hero-Release](https://github.com/terracide303/CPS1Hero-Release) (step by step: its `docs/CONVERT.md`). This page describes the developer tool `tools/make_cps1.py` of this repository; both make the same files.
+> **Just want to convert your games?** The easiest way is the [online converter](https://terracide303.github.io/CPS1Hero-Release/convert/) or `cps1convert.py` in [the Release folder](../Release/README.md) (step by step: its `docs/CONVERT.md`). This page describes the developer tool `tools/make_cps1.py` of this repository; both make the same files.
 
 
 You need: Python 3 (3.8 or newer, nothing to install), your MAME romset zips (for example `ffight.zip`) and the MRA files of the jtcps1 core.

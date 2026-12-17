@@ -1,6 +1,6 @@
 # Developer documentation
 
-User guides (install, menu, controls, games, FAQ) are in [CPS1Hero-Release](https://github.com/terracide303/CPS1Hero-Release). Overview of the design: [../ARCHITECTURE.md](../ARCHITECTURE.md). Format and tools: [../CONTAINER.md](../CONTAINER.md), [../CONVERTING.md](../CONVERTING.md), [../INPUTS.md](../INPUTS.md).
+User guides (install, menu, controls, games, FAQ) are in [the Release folder](../../Release/README.md). Overview of the design: [../ARCHITECTURE.md](../ARCHITECTURE.md). Format and tools: [../CONTAINER.md](../CONTAINER.md), [../CONVERTING.md](../CONVERTING.md), [../INPUTS.md](../INPUTS.md).
 
 The files below are technical notes written during the project, many of them by Claude (see [../../AI-DISCLOSURE.md](../../AI-DISCLOSURE.md)). Some mention local build paths of the author's machine; the scripts in `tools/` expect that layout (see the README, Build).
 

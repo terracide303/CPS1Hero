@@ -2,7 +2,7 @@
 
 This is the text of the project README as it was before the README became the project page (commit 4f90c8c and earlier),
 kept unchanged so nothing is lost. The current status is in the top-level README.md; user-facing release notes are on the
-[Releases page](https://github.com/terracide303/CPS1Hero-Release/releases) of CPS1Hero-Release. Paths such as
+[Release folder](../../Release/bitstream). Paths such as
 `cps1.ini`, `docs/PLAN.md` below are the old locations: `cps1.ini` is now `examples/cps1.ini`, the developer docs are in `docs/dev/`.
 
 ---

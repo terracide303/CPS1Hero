@@ -1,18 +1,18 @@
 # CPS1Hero - Capcom CP System 1 arcade games on the Icepi Zero 45F (source)
 
-Source code (this page) | [Downloads, docs and converter](https://github.com/terracide303/CPS1Hero-Release) | [Latest release](https://github.com/terracide303/CPS1Hero-Release/releases/tag/v0.1.0-beta6) | [Online converter](https://terracide303.github.io/CPS1Hero-Release/convert/)
+Source code (this page) | [Downloads, docs and converter](Release/README.md) | [Latest release](Release/bitstream) | [Online converter](https://terracide303.github.io/CPS1Hero-Release/convert/)
 
-This repository, [terracide303/CPS1Hero](https://github.com/terracide303/CPS1Hero), is the source code. It was called `cps1-ecp5-45f` until 2026-12-16, and GitHub redirects the old name. If you only want to play, the ready-made bitstream, the game converter and the user guides are in [CPS1Hero-Release](https://github.com/terracide303/CPS1Hero-Release).
+This repository, [terracide303/CPS1Hero](https://github.com/terracide303/CPS1Hero), is the source code. It was called `cps1-ecp5-45f` until 2026-12-16, and GitHub redirects the old name. If you only want to play, the ready-made bitstream, the game converter and the user guides are in the [Release folder](Release/README.md).
 
 | I want to ... | Go to |
 |---|---|
-| download the core (`CPS1Hero_beta6.bit`) | [Release v0.1.0-beta6](https://github.com/terracide303/CPS1Hero-Release/releases/tag/v0.1.0-beta6) |
+| download the core (`CPS1Hero_beta6.bit`) | [Release v0.1.0-beta6](Release/bitstream) |
 | turn my own MAME zips into `.cps1` files, in the browser | [Online converter](https://terracide303.github.io/CPS1Hero-Release/convert/) |
-| read how to install, which menu does what, which games work | [CPS1Hero-Release docs](https://github.com/terracide303/CPS1Hero-Release#readme) (INSTALL, MENU, CONTROLS, GAMES, FAQ) |
+| read how to install, which menu does what, which games work | [Release docs](Release/README.md) (INSTALL, MENU, CONTROLS, GAMES, FAQ) |
 | build the core myself, read or change the FPGA code | this page, below |
 
-<p align="center"><img src="https://raw.githubusercontent.com/terracide303/CPS1Hero-Release/main/images/menu-main.jpg" alt="Photo of a monitor: the CPS1Hero main menu (Game (.cps1), Screen, Mixer, Setup) open over a running CPS1 game" width="640"></p>
-<p align="center"><em>The main menu on the board (photo of my monitor), opened with Select + Start over a running game, scanlines (CRT) on. More photos: <a href="https://raw.githubusercontent.com/terracide303/CPS1Hero-Release/main/images/menu-screen.jpg">Screen page</a>, <a href="https://raw.githubusercontent.com/terracide303/CPS1Hero-Release/main/images/menu-setup.jpg">Setup page</a>.</em></p>
+<p align="center"><img src="Release/images/menu-main.jpg" alt="Photo of a monitor: the CPS1Hero main menu (Game (.cps1), Screen, Mixer, Setup) open over a running CPS1 game" width="640"></p>
+<p align="center"><em>The main menu on the board (photo of my monitor), opened with Select + Start over a running game, scanlines (CRT) on. More photos: <a href="Release/images/menu-screen.jpg">Screen page</a>, <a href="Release/images/menu-setup.jpg">Setup page</a>.</em></p>
 
 ## What it is
 
@@ -43,7 +43,7 @@ Build numbers of beta6: 22,021 LUT4 + 2,429 CCU2C, 17,428 flip-flops, 29 of 108 
 
 - Clocks: 80 MHz for SDRAM and video, 40 MHz for the 68000, Z80 and sound (CPU enables inside the core give the original 10 MHz and 3.58 MHz), 27 MHz for the pixel clock and 135 MHz for TMDS. The HDMI picture is 768x448 at 59.64 Hz.
 - Memory: everything big (program, graphics, sound, samples, work RAM, VRAM) lives in the 32 MB SDRAM, behind jtframe's `jtframe_sdram64` controller and slot multiplexers. Only caches, line buffers and the palette use block RAM.
-- Game files: a converter (`tools/make_cps1.py`, and the browser version in CPS1Hero-Release) turns your MAME zip into a `.cps1` container: the byte stream MiSTer would get for the game's `.mra`, plus a small trailer with the game's DIP defaults ([docs/CONTAINER.md](docs/CONTAINER.md)).
+- Game files: a converter (`tools/make_cps1.py`, and the browser version in the Release folder) turns your MAME zip into a `.cps1` container: the byte stream MiSTer would get for the game's `.mra`, plus a small trailer with the game's DIP defaults ([docs/CONTAINER.md](docs/CONTAINER.md)).
 - Menu, SD card, USB: the RP2350 shows the menu (described in `src/ecp5/companion/cps1.xml`), reads USB pads and keyboard and talks to the FPGA over SPI. In beta6 the game picker is a *drive*: the firmware tells the FPGA the start sector of the file and the FPGA reads the SD card itself (`src/ecp5/companion/cps1_sd_direct.sv`).
 - Upstream stays upstream: nothing from jtcores, fx68k, jt51 or jt6295 is stored here. `tools/fetch_ref.sh` fetches them at pinned commits, and `tools/prep_ref.sh` applies a handful of small patches (listed in the script) to copies in `ref/patched/`.
 

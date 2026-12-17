@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPS1 converter</title>
+<meta name="description" content="Convert your own MAME CPS1 zip files into .cps1 game files for the CPS1 core on the Icepi Zero 45F. Runs entirely in your browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <div class="topbar">
+      <h1 data-i="title">CPS1 converter</h1>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" id="lang-en" aria-pressed="true">EN</button>
+        <button type="button" id="lang-nl" aria-pressed="false">NL</button>
+      </div>
+    </div>
+    <p class="lead" data-i="lead"></p>
+    <p class="privacy" data-i="privacy"></p>
+  </header>
+
+  <section id="drop" class="drop" tabindex="0" aria-label="Drop zone">
+    <p class="big" data-i="drop1"></p>
+    <p data-i="drop2"></p>
+    <p class="buttons">
+      <button type="button" id="pick-files" data-i="pickFiles"></button>
+      <button type="button" id="pick-folder" data-i="pickFolder"></button>
+    </p>
+    <input type="file" id="in-files" accept=".zip,.7z,.rar,application/zip" multiple hidden>
+    <input type="file" id="in-folder" webkitdirectory multiple hidden>
+  </section>
+
+  <section id="options" class="options" hidden>
+    <label><span data-i="names"></span>
+      <select id="names">
+        <option value="title" data-i="nameTitle"></option>
+        <option value="set" data-i="nameSet"></option>
+      </select>
+    </label>
+  </section>
+
+  <section id="progress" hidden>
+    <div class="bar"><div id="bar-fill"></div></div>
+    <p id="progress-text" role="status" aria-live="polite"></p>
+  </section>
+
+  <section id="summary" hidden>
+    <p id="summary-text" class="summary"></p>
+    <p class="buttons">
+      <button type="button" id="dl-all" class="primary" data-i="dlAll"></button>
+      <button type="button" id="save-dir" data-i="saveDir" hidden></button>
+      <button type="button" id="reset" data-i="again"></button>
+    </p>
+    <p id="dl-note" class="note"></p>
+  </section>
+
+  <section id="results" hidden>
+    <table>
+      <thead><tr><th data-i="colFile"></th><th data-i="colStatus"></th><th data-i="colGame"></th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+
+  <footer>
+    <p data-i="foot"></p>
+    <p><a href="https://github.com/terracide303/CPS1Hero/tree/main/Release" data-i="linkReadme">Project page</a> · <a href="https://github.com/terracide303/CPS1Hero/blob/main/Release/docs/CONVERT.md" data-i="linkHelp">Step-by-step help</a> · <a href="https://github.com/terracide303/CPS1Hero/blob/main/Release/docs/GAMES.md" data-i="linkGames">Supported games</a></p>
+    <p><small>Made with the help of an AI (Claude). These are ports; the credit belongs to the original authors. <a href="https://github.com/terracide303/CPS1Hero/blob/main/Release/AI-DISCLOSURE.md">AI disclosure</a>.</small></p>
+  </footer>
+</main>
+<script src="vendor/fflate-0.8.2.min.js"></script>
+<script src="games.js"></script>
+<script src="cps1core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

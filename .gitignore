@@ -16,3 +16,7 @@ __pycache__/
 *.hex
 dl/
 *.bak
+
+# Release folder: the ready-made bitstream and the converter data are part of this repository
+!Release/bitstream/*.bit
+!Release/data/*.json
