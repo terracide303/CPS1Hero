@@ -21,7 +21,26 @@ I don't just hand Claude jobs. We write it together. My part is deciding what to
 
 ## How the 8 percent was counted
 
-I counted lines (`wc -l`) of the HDL files the build reads on 2026-12-17, rounded. Other people's code: jtcps1 about 5,100, jtframe about 15,800 (not counting the 21,000 generated lines of the T80 Z80 core, which would make my share smaller), fx68k about 5,700, jt51, jt6295 and jteeprom about 7,100, and the menu, SD card and HDMI parts from MiSTle-Dev, NanoMig and hdl-util about 5,000. Written for this port: about 3,200 lines (the core wrapper, the board top, video and line buffers, the CRT-Lite scanlines). The numbers move with every commit, and this is a rough measure, not an audit.
+I counted the lines (`wc -l`) of the HDL files the build reads, on 2026-12-17, rounded. The links go to where each part lives, so you can look at the code and count it yourself. The numbers move with every commit, and this is a rough measure, not an audit.
+
+| Part of the design | Whose work | Lines | Where to look |
+|---|---|---:|---|
+| CPS1 game logic (jtcps1) | Jotego and contributors | 5,100 | [jtcores/cores/cps1/hdl](https://github.com/jotego/jtcores/tree/master/cores/cps1/hdl) |
+| Framework (jtframe: SDRAM, RAM, video, clocks) | Jotego | 15,800 | [jtcores/modules/jtframe/hdl](https://github.com/jotego/jtcores/tree/master/modules/jtframe/hdl) |
+| 68000 (fx68k) | Jorge Cwik (ijor) | 5,700 | [ijor/fx68k](https://github.com/ijor/fx68k) |
+| YM2151, OKI MSM6295 and EEPROM (jt51, jt6295, jteeprom) | Jotego | 7,100 | [jt51](https://github.com/jotego/jt51/tree/master/hdl), [jt6295](https://github.com/jotego/jt6295/tree/master/hdl), [jteeprom](https://github.com/jotego/jteeprom) |
+| Menu, SD card and USB link (FPGA side) | Till Harbaum and MiSTle-Dev | 2,900 | [src/ecp5/companion](https://github.com/terracide303/CPS1Hero/tree/main/src/ecp5/companion) in this repository, with its origin in [CREDITS.md](CREDITS.md) |
+| HDMI video and sound | Sameer Puri (hdl-util), via NanoMig | 2,100 | [src/ecp5/hdmi](https://github.com/terracide303/CPS1Hero/tree/main/src/ecp5/hdmi) |
+| **Subtotal, other people's work** | | **38,700** | |
+| Core wrapper | written for this port (Claude and me) | 510 | [src/core](https://github.com/terracide303/CPS1Hero/tree/main/src/core) |
+| Board top, PLL and stubs | written for this port | 380 | [src/top](https://github.com/terracide303/CPS1Hero/tree/main/src/top) |
+| Board top, video and line buffers | written for this port | 790 | [src/ecp5](https://github.com/terracide303/CPS1Hero/tree/main/src/ecp5) (the files directly in that folder) |
+| CRT-Lite scanlines | written for this port (modelled on my PCEHero work) | 1,550 | [src/ecp5/crt](https://github.com/terracide303/CPS1Hero/tree/main/src/ecp5/crt) |
+| **Subtotal, written for this port** | | **3,200** | about 8 percent of 41,900 |
+
+The 21,000 generated lines of the T80 Z80 core ([jtframe/hdl/cpu/t80](https://github.com/jotego/jtcores/tree/master/modules/jtframe/hdl/cpu/t80)) are not counted. With them my share would be even smaller. I count all 3,200 lines as Claude's, so 8 percent is an upper bound.
+
+What this does not cover: the converter, the test benches, the scripts and these pages. Those are mostly Claude's work, with me steering and reviewing.
 
 ## How well it is tested
 
